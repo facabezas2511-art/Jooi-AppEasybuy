@@ -1,0 +1,319 @@
+<script>
+/* ═══════════ Catálogo de pruebas psicotécnicas ═══════════
+   Para agregar una prueba nueva basta con añadirla aquí (tipo "escalas") o usar "Otra prueba (personalizada)". */
+var PRUEBAS = {
+  '16PF-5': {
+    titulo: '16PF-5 · Cuestionario Factorial de Personalidad', unidad: 'Decatipo', min: 1, max: 10,
+    ayuda: 'Ingresa el decatipo (1 a 10) de cada factor según el baremo del manual. 1-3 = bajo, 4-7 = promedio, 8-10 = alto.',
+    escalas: [
+      ['A', 'Afabilidad', 'Reservado, impersonal, distante', 'Afectuoso, cálido, atento a los demás'],
+      ['B', 'Razonamiento', 'Pensamiento concreto', 'Pensamiento abstracto, aprende rápido'],
+      ['C', 'Estabilidad emocional', 'Reactivo, afectado por los sentimientos', 'Emocionalmente estable, maduro, sereno'],
+      ['E', 'Dominancia', 'Deferente, cooperativo, evita conflictos', 'Dominante, asertivo, competitivo'],
+      ['F', 'Animación', 'Serio, prudente, reflexivo', 'Animado, espontáneo, entusiasta'],
+      ['G', 'Atención a las normas', 'Inconformista, poco ceñido a reglas', 'Atento a las normas, cumplidor, formal'],
+      ['H', 'Atrevimiento', 'Tímido, sensible a la amenaza', 'Atrevido, desenvuelto, emprendedor'],
+      ['I', 'Sensibilidad', 'Objetivo, utilitario, poco sentimental', 'Sensible, estético, sentimental'],
+      ['L', 'Vigilancia', 'Confiado, acepta a los demás', 'Vigilante, suspicaz, escéptico'],
+      ['M', 'Abstracción', 'Práctico, centrado en soluciones', 'Imaginativo, idealista, abstraído'],
+      ['N', 'Privacidad', 'Abierto, genuino, llano', 'Privado, discreto, calculador'],
+      ['O', 'Aprensión', 'Seguro, despreocupado, satisfecho', 'Aprensivo, inseguro, preocupado'],
+      ['Q1', 'Apertura al cambio', 'Tradicional, apegado a lo conocido', 'Abierto al cambio, experimental'],
+      ['Q2', 'Autosuficiencia', 'Seguidor, se integra al grupo', 'Autosuficiente, individualista'],
+      ['Q3', 'Perfeccionismo', 'Flexible, tolera el desorden', 'Perfeccionista, organizado, disciplinado'],
+      ['Q4', 'Tensión', 'Relajado, tranquilo, paciente', 'Tenso, impaciente, con mucha energía'],
+      ['EX', 'Global: Extraversión', 'Introvertido', 'Extravertido'],
+      ['AX', 'Global: Ansiedad', 'Baja ansiedad', 'Alta ansiedad'],
+      ['TM', 'Global: Dureza', 'Receptivo, abierto', 'Duro, firme, resistente'],
+      ['IN', 'Global: Independencia', 'Acomodaticio, conciliador', 'Independiente, persuasivo'],
+      ['AC', 'Global: Autocontrol', 'Desinhibido, sigue sus impulsos', 'Autocontrolado, contiene impulsos']
+    ]
+  },
+  'Raven': { titulo: 'Raven · Matrices Progresivas', tipo: 'raven',
+    ayuda: 'Ingresa el puntaje bruto y el percentil según el baremo del manual (por edad). El rango diagnóstico se calcula automáticamente.' },
+  'Gordon SIV': {
+    titulo: 'Valores Interpersonales de Gordon (SIV)', unidad: 'Percentil', min: 1, max: 99,
+    ayuda: 'Ingresa el percentil (1 a 99) de cada escala. Hasta 25 = bajo, 26-74 = promedio, desde 75 = alto.',
+    escalas: [
+      ['S', 'Soporte', 'No necesita apoyo ni comprensión de los demás', 'Necesita ser tratado con comprensión, apoyo y amabilidad'],
+      ['C', 'Conformidad', 'Poco apego a lo socialmente establecido', 'Hace lo socialmente correcto, sigue las normas'],
+      ['R', 'Reconocimiento', 'Indiferente a la admiración ajena', 'Busca ser reconocido, admirado y considerado importante'],
+      ['I', 'Independencia', 'Prefiere seguir lineamientos', 'Valora decidir por sí mismo y actuar con libertad'],
+      ['B', 'Benevolencia', 'Poco orientado a ayudar a otros', 'Generoso, le gusta ayudar y compartir'],
+      ['L', 'Liderazgo', 'Prefiere no dirigir ni tener autoridad', 'Le gusta estar a cargo, dirigir y tener autoridad']
+    ]
+  },
+  'Gordon SPV': {
+    titulo: 'Valores Personales de Gordon (SPV)', unidad: 'Percentil', min: 1, max: 99,
+    ayuda: 'Ingresa el percentil (1 a 99) de cada escala.',
+    escalas: [
+      ['P', 'Practicidad', 'Poco interés por el rendimiento material', 'Busca sacar provecho práctico y económico de lo que hace'],
+      ['A', 'Resultados (logro)', 'Poca necesidad de metas exigentes', 'Necesita lograr resultados y enfrentar retos difíciles'],
+      ['V', 'Variedad', 'Prefiere la rutina y lo conocido', 'Le gustan las experiencias nuevas, el cambio y viajar'],
+      ['D', 'Decisión', 'Le cuesta tomar decisiones o comprometerse', 'Firme en sus convicciones, decide con rapidez'],
+      ['O', 'Orden', 'Poco sistemático y planificador', 'Organizado, metódico, sigue procedimientos'],
+      ['G', 'Metas', 'Sin un objetivo claro a largo plazo', 'Tiene metas definidas y las persigue con constancia']
+    ]
+  },
+  'Wartegg': {
+    titulo: 'Wartegg · Test de los 8 campos', unidad: 'Calificación', min: 1, max: 5,
+    ayuda: 'Califica cada campo de 1 a 5 según la calidad de la integración del estímulo, el contenido y la ejecución (1 = muy deficiente, 3 = adecuado, 5 = muy bien integrado). Anota en la interpretación la secuencia y el tiempo.',
+    escalas: [
+      ['1', 'Campo 1 · Yo, autoconcepto', 'Autoconcepto débil o poco integrado', 'Autoconcepto sólido, buena identidad'],
+      ['2', 'Campo 2 · Emotividad, afectividad', 'Dificultad para expresar o regular emociones', 'Afectividad sana, buena regulación emocional'],
+      ['3', 'Campo 3 · Ambición, aspiraciones', 'Bajas aspiraciones o metas poco claras', 'Ambición sana, aspiraciones de progreso'],
+      ['4', 'Campo 4 · Manejo de problemas y angustia', 'Le afectan mucho los problemas y la presión', 'Afronta las dificultades con serenidad'],
+      ['5', 'Campo 5 · Energía, dinamismo', 'Poca energía o impulso para actuar', 'Dinámico, enérgico, con iniciativa'],
+      ['6', 'Campo 6 · Racionalidad, integración', 'Dificultad para integrar y analizar', 'Buen análisis, síntesis y sentido práctico'],
+      ['7', 'Campo 7 · Sensibilidad, tacto', 'Poco tacto o sensibilidad hacia otros', 'Sensible, delicado, con buen tacto'],
+      ['8', 'Campo 8 · Relaciones sociales, normas', 'Dificultad con normas o vínculos sociales', 'Buena adaptación social y respeto por las normas']
+    ]
+  },
+  'Personalizada': { titulo: 'Otra prueba (personalizada)', tipo: 'libre',
+    ayuda: 'Para cualquier otra prueba (DISC, Lüscher, Cleaver, prueba técnica, etc.): escribe su nombre y agrega las escalas con su puntaje e interpretación.' }
+};
+
+/* Cuadro de competencias: qué escalas alimentan cada área. inv = la escala puntúa al revés (bajo es mejor). */
+var AREAS = [
+  { n: 'Capacidad intelectual y razonamiento', f: [['Raven', 'percentil'], ['16PF-5', 'B']] },
+  { n: 'Estabilidad emocional', f: [['16PF-5', 'C'], ['16PF-5', 'O', 1], ['16PF-5', 'AX', 1], ['Wartegg', '2']] },
+  { n: 'Manejo de presión y problemas', f: [['16PF-5', 'Q4', 1], ['Wartegg', '4']] },
+  { n: 'Relaciones interpersonales y trabajo en equipo', f: [['16PF-5', 'A'], ['16PF-5', 'Q2', 1], ['Gordon SIV', 'B'], ['Wartegg', '8']] },
+  { n: 'Comunicación y sociabilidad', f: [['16PF-5', 'F'], ['16PF-5', 'H'], ['16PF-5', 'EX']] },
+  { n: 'Liderazgo e iniciativa', f: [['16PF-5', 'E'], ['Gordon SIV', 'L'], ['Gordon SPV', 'D'], ['Wartegg', '5']] },
+  { n: 'Responsabilidad y apego a normas', f: [['16PF-5', 'G'], ['16PF-5', 'Q3'], ['Gordon SIV', 'C'], ['Gordon SPV', 'O']] },
+  { n: 'Adaptabilidad y apertura al cambio', f: [['16PF-5', 'Q1'], ['Gordon SPV', 'V'], ['Wartegg', '6']] },
+  { n: 'Orientación al logro y resultados', f: [['Gordon SPV', 'A'], ['Gordon SPV', 'G'], ['Wartegg', '3']] }
+];
+var NIVEL5 = ['', 'Muy bajo', 'Bajo', 'Adecuado', 'Alto', 'Sobresaliente'];
+
+function rangoRaven(p) {
+  p = Number(p);
+  if (!p) return '';
+  if (p >= 95) return 'I · Superior';
+  if (p >= 75) return 'II · Superior al término medio';
+  if (p >= 50) return 'III+ · Término medio';
+  if (p >= 26) return 'III- · Término medio';
+  if (p >= 6) return 'IV · Inferior al término medio';
+  return 'V · Deficiente';
+}
+function nivelEscala(def, v) {
+  v = Number(v);
+  if (!v) return '';
+  if (def.max === 10) return v <= 3 ? 'Bajo' : (v >= 8 ? 'Alto' : 'Promedio');
+  if (def.max === 99) return v <= 25 ? 'Bajo' : (v >= 75 ? 'Alto' : 'Promedio');
+  return v <= 2 ? 'Bajo' : (v >= 4 ? 'Alto' : 'Promedio');
+}
+/** Convierte cualquier puntaje a la escala 1-5 del cuadro de competencias. */
+function a5(prueba, v, inv) {
+  v = Number(v);
+  if (!v) return null;
+  var def = PRUEBAS[prueba];
+  if (prueba === 'Raven' || (def && def.max === 99)) { if (inv) v = 100 - v; return v >= 95 ? 5 : v >= 75 ? 4 : v >= 26 ? 3 : v >= 6 ? 2 : 1; }
+  if (def.max === 10) { if (inv) v = 11 - v; return Math.ceil(v / 2); }
+  return inv ? 6 - v : v;
+}
+function chipNivel(n) { return n ? '<span class="chip ' + ({ Bajo: 'amarillo', Alto: 'azul', Promedio: '' }[n] || '') + '">' + n + '</span>' : ''; }
+
+/* ═══════════ Vista: evaluación de una postulación ═══════════ */
+VISTAS.evaluacion = function (idPost) {
+  cargando();
+  api('obtenerEvaluacion', idPost).then(pintarEvaluacion).catch(function (e) { VISTA.innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+};
+
+function pintarEvaluacion(ev) {
+  var c = ev.candidato, p = ev.postulacion;
+  VISTA.innerHTML = '<p class="no-imprimir"><a href="#" id="evVolver">← Volver a la ficha</a></p>' +
+    '<div class="tarjeta"><h1 style="margin-bottom:2px">Evaluación psicotécnica</h1><div><strong>' + esc(c.Nombres + ' ' + c.Apellidos) + '</strong> · ' + esc(c.TipoDocumento + ' ' + c.Cedula) +
+    '</div><div class="suave">Vacante: ' + esc(p.Vacante) + ' · Postulación del ' + esc(p.Fecha) + '</div>' +
+    '<div class="aviso info no-imprimir">La app sugiere la interpretación a partir de los puntajes, pero el concepto final debe revisarlo y firmarlo un psicólogo con tarjeta profesional (Ley 1090 de 2006).</div></div>' +
+    '<div class="tarjeta"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Pruebas aplicadas</h2>' +
+    '<div class="no-imprimir" style="display:flex;gap:8px"><select id="evTipo" style="width:auto">' + Object.keys(PRUEBAS).map(function (k) { return '<option value="' + k + '">' + esc(PRUEBAS[k].titulo) + '</option>'; }).join('') +
+    '</select><button class="btn" id="evNueva">+ Registrar prueba</button></div></div><div id="evForm"></div><div id="evLista" style="margin-top:12px"></div></div>' +
+    '<div class="tarjeta" id="evComp"></div>' +
+    '<div class="fila-btns no-imprimir"><button class="btn sec" onclick="window.print()">Imprimir / guardar informe en PDF</button></div>';
+  $('evVolver').onclick = function (e) { e.preventDefault(); ir('ficha', c.Cedula); };
+  $('evNueva').onclick = function () { formularioPrueba(ev, $('evTipo').value, null); };
+
+  $('evLista').innerHTML = ev.pruebas.length ? ev.pruebas.map(function (pr, i) {
+    var punt = {}; try { punt = JSON.parse(pr.Puntajes || '{}'); } catch (e) {}
+    var clave = punt._tipo || pr.Prueba, def = PRUEBAS[clave];
+    var resumen = '';
+    if (def && def.escalas) resumen = '<div class="tabla-scroll"><table><tr><th>Escala</th><th>' + def.unidad + '</th><th>Nivel</th><th>Lectura</th></tr>' + def.escalas.filter(function (e) { return punt[e[0]]; }).map(function (e) {
+      var n = nivelEscala(def, punt[e[0]]);
+      return '<tr><td>' + esc(e[0] + ' · ' + e[1]) + '</td><td><strong>' + esc(punt[e[0]]) + '</strong></td><td>' + chipNivel(n) + '</td><td class="suave">' + esc(n === 'Bajo' ? e[2] : n === 'Alto' ? e[3] : 'Dentro del promedio') + '</td></tr>';
+    }).join('') + '</table></div>';
+    else if (clave === 'Raven') resumen = '<div class="datos"><div><b>Forma</b>' + esc(punt.version) + '</div><div><b>Puntaje bruto</b>' + esc(punt.bruto) + '</div><div><b>Percentil</b>' + esc(punt.percentil) + '</div><div><b>Rango</b>' + esc(rangoRaven(punt.percentil)) + '</div><div><b>Tiempo</b>' + esc(punt.tiempo || '—') + '</div></div>';
+    else if (punt.filas) resumen = '<table><tr><th>Escala</th><th>Puntaje</th><th>Interpretación</th></tr>' + punt.filas.map(function (f) { return '<tr><td>' + esc(f.escala) + '</td><td><strong>' + esc(f.puntaje) + '</strong></td><td>' + esc(f.nota) + '</td></tr>'; }).join('') + '</table>';
+    return '<div class="post"><div class="cab"><div><strong>' + esc(pr.Prueba) + '</strong> <span class="suave">· ' + esc(pr.Fecha) + ' · ' + esc(pr.Evaluador) + '</span></div>' +
+      '<div class="no-imprimir"><button class="btn sec peq" data-edit="' + i + '">Editar</button>' + (esJefe() ? ' <button class="btn sec peq" data-del="' + esc(pr.IdPrueba) + '">Eliminar</button>' : '') + '</div></div>' + resumen +
+      (pr.Interpretacion ? '<h3 style="margin-top:10px">Interpretación</h3><div class="notas">' + esc(pr.Interpretacion) + '</div>' : '') +
+      (pr.Conclusion ? '<p><strong>Conclusión:</strong> ' + esc(pr.Conclusion) + '</p>' : '') +
+      (pr.RevisadoPor ? '<p class="suave">Revisado por: ' + esc(pr.RevisadoPor) + '</p>' : '') + '</div>';
+  }).join('') : '<p class="suave">Aún no hay pruebas registradas para esta postulación.</p>';
+  VISTA.querySelectorAll('[data-edit]').forEach(function (b) {
+    b.onclick = function () { var pr = ev.pruebas[b.getAttribute('data-edit')], pt = {}; try { pt = JSON.parse(pr.Puntajes || '{}'); } catch (e) {} formularioPrueba(ev, pt._tipo || pr.Prueba, pr); };
+  });
+  VISTA.querySelectorAll('[data-del]').forEach(function (b) {
+    b.onclick = function () { if (confirm('¿Eliminar esta prueba?')) api('eliminarPrueba', b.getAttribute('data-del')).then(pintarEvaluacion).catch(function (e) { toast(msgErr(e), true); }); };
+  });
+  pintarCompetencias(ev);
+}
+
+function formularioPrueba(ev, clave, existente) {
+  var def = PRUEBAS[clave] || PRUEBAS.Personalizada;
+  if (!PRUEBAS[clave]) clave = 'Personalizada';
+  var punt = {}; if (existente) { try { punt = JSON.parse(existente.Puntajes || '{}'); } catch (e) {} }
+  var h = '<div class="post" style="border-color:var(--azul-2)"><h3>' + esc(def.titulo) + (existente ? ' (editando)' : '') + '</h3><p class="suave">' + esc(def.ayuda) + '</p>';
+  if (def.escalas) {
+    h += '<div class="tabla-scroll"><table><tr><th>Escala</th><th>' + def.unidad + ' (' + def.min + '-' + def.max + ')</th><th>Nivel</th><th>Lectura</th></tr>' + def.escalas.map(function (e) {
+      return '<tr><td>' + esc(e[0] + ' · ' + e[1]) + '</td><td><input type="number" style="width:90px" min="' + def.min + '" max="' + def.max + '" data-esc="' + e[0] + '" value="' + esc(punt[e[0]] || '') + '"></td>' +
+        '<td data-niv="' + e[0] + '"></td><td class="suave" data-lec="' + e[0] + '"></td></tr>';
+    }).join('') + '</table></div>';
+  } else if (def.tipo === 'raven') {
+    h += '<div class="rejilla"><div><label>Forma</label><select id="rvVer">' + opciones(['General (SPM)', 'Avanzada (APM)', 'Color (CPM)'], punt.version) + '</select></div>' +
+      '<div><label>Puntaje bruto</label><input type="number" min="0" id="rvBruto" value="' + esc(punt.bruto || '') + '"></div>' +
+      '<div><label>Percentil (según baremo)</label><input type="number" min="1" max="99" id="rvPerc" value="' + esc(punt.percentil || '') + '"></div>' +
+      '<div><label>Tiempo empleado</label><input id="rvTiempo" placeholder="Ej.: 38 min" value="' + esc(punt.tiempo || '') + '"></div></div><p id="rvRango"><strong></strong></p>';
+  } else {
+    h += '<label>Nombre de la prueba</label><input id="plNombre" value="' + esc(existente ? existente.Prueba : '') + '" placeholder="Ej.: DISC, Lüscher, prueba técnica de Excel">' +
+      '<table style="margin-top:10px"><thead><tr><th>Escala / área</th><th>Puntaje</th><th>Interpretación</th><th></th></tr></thead><tbody id="plFilas"></tbody></table>' +
+      '<button class="btn sec peq" id="plAdd" style="margin-top:8px">+ Agregar escala</button>';
+  }
+  h += '<div class="rejilla"><div><label>Fecha de aplicación</label><input type="date" id="prFecha" value="' + esc(existente ? String(existente.Fecha).slice(0, 10) : new Date().toISOString().slice(0, 10)) + '"></div>' +
+    '<div><label>Revisado por (psicólogo y tarjeta profesional)</label><input id="prRev" value="' + esc(existente ? existente.RevisadoPor : '') + '"></div></div>' +
+    '<label>Interpretación <button class="btn sec peq" id="prGen" type="button">Generar borrador automático</button></label><textarea id="prInt" style="min-height:140px">' + esc(existente ? existente.Interpretacion : '') + '</textarea>' +
+    '<label>Conclusión</label><textarea id="prCon" style="min-height:60px">' + esc(existente ? existente.Conclusion : '') + '</textarea>' +
+    '<div id="prErr" class="error"></div><div class="fila-btns"><button class="btn" id="prGuardar">Guardar prueba</button><button class="btn sec" id="prCancelar">Cancelar</button></div></div>';
+  var cont = $('evForm'); cont.innerHTML = h; cont.scrollIntoView({ behavior: 'smooth' });
+
+  var leerPunt = function () {
+    var r = { _tipo: clave };
+    if (def.escalas) cont.querySelectorAll('[data-esc]').forEach(function (i) { if (i.value) r[i.getAttribute('data-esc')] = Number(i.value); });
+    else if (def.tipo === 'raven') { r.version = $('rvVer').value; r.bruto = $('rvBruto').value; r.percentil = $('rvPerc').value; r.tiempo = $('rvTiempo').value; r.rango = rangoRaven(r.percentil); }
+    else r.filas = Array.prototype.map.call(cont.querySelectorAll('#plFilas tr'), function (tr) {
+      var i = tr.querySelectorAll('input'); return { escala: i[0].value, puntaje: i[1].value, nota: i[2].value };
+    }).filter(function (f) { return f.escala; });
+    return r;
+  };
+  var refrescar = function () {
+    if (def.escalas) def.escalas.forEach(function (e) {
+      var v = cont.querySelector('[data-esc="' + e[0] + '"]').value, n = nivelEscala(def, v);
+      cont.querySelector('[data-niv="' + e[0] + '"]').innerHTML = chipNivel(n);
+      cont.querySelector('[data-lec="' + e[0] + '"]').textContent = n === 'Bajo' ? e[2] : n === 'Alto' ? e[3] : (n ? 'Dentro del promedio' : '');
+    });
+    if (def.tipo === 'raven') $('rvRango').querySelector('strong').textContent = $('rvPerc').value ? 'Rango: ' + rangoRaven($('rvPerc').value) : '';
+  };
+  cont.addEventListener('input', refrescar); refrescar();
+
+  if (def.tipo === 'libre') {
+    var fila = function (f) { f = f || {}; var tr = document.createElement('tr'); tr.innerHTML = '<td><input value="' + esc(f.escala || '') + '"></td><td><input style="width:90px" value="' + esc(f.puntaje || '') + '"></td><td><input value="' + esc(f.nota || '') + '"></td><td><button class="btn sec peq" type="button">✕</button></td>'; tr.querySelector('button').onclick = function () { tr.remove(); }; $('plFilas').appendChild(tr); };
+    (punt.filas && punt.filas.length ? punt.filas : [{}, {}, {}]).forEach(fila);
+    $('plAdd').onclick = function () { fila(); };
+  }
+
+  $('prGen').onclick = function () {
+    var pt = leerPunt(), lineas = [];
+    if (def.escalas) {
+      var altos = [], bajos = [];
+      def.escalas.forEach(function (e) { var n = nivelEscala(def, pt[e[0]]); if (n === 'Alto') altos.push(e[1] + ' (' + pt[e[0]] + '): ' + e[3].toLowerCase()); if (n === 'Bajo') bajos.push(e[1] + ' (' + pt[e[0]] + '): ' + e[2].toLowerCase()); });
+      lineas.push('Resultados de ' + def.titulo + '.');
+      if (altos.length) lineas.push('\nPuntuaciones altas:\n- ' + altos.join('\n- '));
+      if (bajos.length) lineas.push('\nPuntuaciones bajas:\n- ' + bajos.join('\n- '));
+      if (!altos.length && !bajos.length) lineas.push('Todas las escalas se ubican dentro del rango promedio.');
+      else lineas.push('\nLas demás escalas evaluadas se ubican dentro del promedio.');
+    } else if (def.tipo === 'raven') {
+      lineas.push('Matrices Progresivas de Raven, forma ' + pt.version + '. Puntaje bruto ' + (pt.bruto || '—') + ', percentil ' + (pt.percentil || '—') + (pt.tiempo ? ', tiempo ' + pt.tiempo : '') + '.');
+      lineas.push('Se ubica en el rango ' + (rangoRaven(pt.percentil) || '—') + ' de capacidad intelectual general (razonamiento analógico y abstracto).');
+    } else {
+      lineas.push((pt.filas || []).map(function (f) { return f.escala + ': ' + f.puntaje + (f.nota ? ' — ' + f.nota : ''); }).join('\n'));
+    }
+    lineas.push('\n[Borrador generado automáticamente: debe revisarlo y complementarlo el psicólogo.]');
+    $('prInt').value = lineas.join('\n');
+  };
+  $('prCancelar').onclick = function () { cont.innerHTML = ''; };
+  $('prGuardar').onclick = function () {
+    var b = this; b.disabled = true;
+    var nombre = def.tipo === 'libre' ? $('plNombre').value : clave;
+    api('guardarPrueba', ev.postulacion.IdPostulacion, { idPrueba: existente ? existente.IdPrueba : '', prueba: nombre, fecha: $('prFecha').value, puntajes: leerPunt(),
+      interpretacion: $('prInt').value, conclusion: $('prCon').value, revisadoPor: $('prRev').value })
+      .then(function (n) { toast('Prueba guardada'); pintarEvaluacion(n); })
+      .catch(function (e) { b.disabled = false; $('prErr').textContent = msgErr(e); });
+  };
+}
+
+/* ═══════════ Cuadro de puntuación de habilidades por área ═══════════ */
+function pintarCompetencias(ev) {
+  var punt = {};
+  ev.pruebas.forEach(function (pr) { try { var p = JSON.parse(pr.Puntajes || '{}'); punt[p._tipo || pr.Prueba] = p; } catch (e) {} });
+  var guardado = null; if (ev.competencias) { try { guardado = JSON.parse(ev.competencias.Detalle || '[]'); } catch (e) {} }
+
+  var filas = AREAS.map(function (a) {
+    var vals = [], fuentes = [];
+    a.f.forEach(function (f) {
+      var pr = punt[f[0]]; if (!pr) return;
+      var v = a5(f[0], pr[f[1]], f[2]); if (!v) return;
+      vals.push(v); fuentes.push(f[0] + (f[0] === 'Raven' ? '' : ' ' + f[1]) + (f[2] ? ' (inv.)' : ''));
+    });
+    var sug = vals.length ? Math.round(vals.reduce(function (t, x) { return t + x; }, 0) / vals.length) : '';
+    var g = guardado && guardado.filter(function (x) { return x.area === a.n; })[0];
+    return { area: a.n, sugerido: sug, fuentes: fuentes.join(', '), puntaje: g ? g.puntaje : sug, nota: g ? g.nota : '' };
+  });
+  (CFG.areasExtra || []).forEach(function (n) {
+    var g = guardado && guardado.filter(function (x) { return x.area === n; })[0];
+    filas.push({ area: n, sugerido: '', fuentes: 'Área definida en Configuración', puntaje: g ? g.puntaje : '', nota: g ? g.nota : '' });
+  });
+  if (guardado) guardado.forEach(function (g) { if (!AREAS.some(function (a) { return a.n === g.area; }) && (CFG.areasExtra || []).indexOf(g.area) < 0) filas.push({ area: g.area, sugerido: '', fuentes: 'Agregada por el evaluador', puntaje: g.puntaje, nota: g.nota, extra: true }); });
+
+  var comp = ev.competencias || {};
+  var el = $('evComp');
+  el.innerHTML = '<h2>Cuadro de puntuación de habilidades por área</h2><p class="suave no-imprimir">El puntaje sugerido sale de las pruebas registradas (escala 1 a 5). Ajusta el puntaje final según la entrevista y el criterio profesional.</p>' +
+    '<div class="tabla-scroll"><table id="cmpTabla"><tr><th>Área</th><th class="no-imprimir">Sugerido</th><th>Puntaje</th><th style="width:28%">Nivel</th><th>Observación</th></tr></table></div>' +
+    '<button class="btn sec peq no-imprimir" id="cmpAdd" style="margin-top:8px">+ Agregar área</button>' +
+    '<div class="kpis" style="margin-top:16px"><div class="kpi"><div class="num" id="cmpProm">—</div><div class="lbl">Promedio general (1 a 5)</div></div></div>' +
+    '<div class="rejilla"><div><label>Concepto final</label><select id="cmpCon"><option value="">Selecciona…</option>' + opciones(CFG.conceptos, comp.Concepto) + '</select></div>' +
+    '<div><label>Revisado por (psicólogo y tarjeta profesional)</label><input id="cmpRev" value="' + esc(comp.RevisadoPor || '') + '"></div></div>' +
+    '<label>Observaciones generales</label><textarea id="cmpObs">' + esc(comp.Observaciones || '') + '</textarea>' +
+    (comp.Evaluador ? '<p class="suave">Último guardado por ' + esc(comp.Evaluador) + ' · ' + esc(comp.Fecha) + '</p>' : '') +
+    '<div id="cmpErr" class="error"></div><div class="fila-btns no-imprimir"><button class="btn" id="cmpGuardar">Guardar cuadro de competencias</button></div>';
+
+  var tabla = $('cmpTabla');
+  var agregarFila = function (f) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + (f.extra ? '<input class="cArea" value="' + esc(f.area) + '" placeholder="Nombre del área">' : '<strong class="cAreaTxt">' + esc(f.area) + '</strong>') +
+      '<div class="suave" style="font-size:.78rem">' + esc(f.fuentes || 'Sin pruebas que la midan: califícala con la entrevista') + '</div></td>' +
+      '<td class="no-imprimir">' + (f.sugerido ? '<span class="chip">' + f.sugerido + '</span>' : '—') + '</td>' +
+      '<td><select class="cPun" style="width:auto"><option value=""></option>' + [1, 2, 3, 4, 5].map(function (n) { return '<option' + (String(f.puntaje) === String(n) ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></td>' +
+      '<td><div class="barra" style="margin:0"><span class="pista"><span class="rel cBar" style="display:block"></span></span><span class="cNiv" style="min-width:92px"></span></div></td>' +
+      '<td><input class="cNota" value="' + esc(f.nota || '') + '"></td>';
+    tabla.appendChild(tr);
+  };
+  filas.forEach(agregarFila);
+  var recalc = function () {
+    var vals = [];
+    tabla.querySelectorAll('tr').forEach(function (tr) {
+      var s = tr.querySelector('.cPun'); if (!s) return;
+      var v = Number(s.value);
+      tr.querySelector('.cBar').style.width = (v / 5 * 100) + '%';
+      tr.querySelector('.cBar').style.background = v >= 4 ? 'var(--verde)' : v === 3 ? 'var(--azul-2)' : 'var(--amarillo)';
+      tr.querySelector('.cNiv').textContent = NIVEL5[v] || '';
+      if (v) vals.push(v);
+    });
+    $('cmpProm').textContent = vals.length ? (Math.round(vals.reduce(function (t, x) { return t + x; }, 0) / vals.length * 10) / 10) : '—';
+  };
+  tabla.addEventListener('change', recalc); recalc();
+  $('cmpAdd').onclick = function () { agregarFila({ area: '', extra: true, fuentes: 'Agregada por el evaluador' }); };
+  $('cmpGuardar').onclick = function () {
+    var b = this; b.disabled = true;
+    var areas = [];
+    tabla.querySelectorAll('tr').forEach(function (tr) {
+      var s = tr.querySelector('.cPun'); if (!s) return;
+      var nombre = tr.querySelector('.cArea') ? tr.querySelector('.cArea').value.trim() : tr.querySelector('.cAreaTxt').textContent;
+      if (nombre) areas.push({ area: nombre, puntaje: s.value ? Number(s.value) : '', nota: tr.querySelector('.cNota').value });
+    });
+    api('guardarCompetencias', ev.postulacion.IdPostulacion, { areas: areas, concepto: $('cmpCon').value, observaciones: $('cmpObs').value, revisadoPor: $('cmpRev').value })
+      .then(function (n) { toast('Cuadro de competencias guardado'); pintarEvaluacion(n); })
+      .catch(function (e) { b.disabled = false; $('cmpErr').textContent = msgErr(e); });
+  };
+}
+</script>

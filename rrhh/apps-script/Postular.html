@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Estilos'); ?>
+  <style>
+    .contenedor { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    .cabecera { background: var(--azul); color: #fff; border-radius: var(--radio); padding: 22px; margin-bottom: 16px; }
+    .cabecera p { margin: 0; opacity: .9; }
+    .legal { max-height: 180px; overflow-y: auto; font-size: .82rem; background: #f8fafc; border: 1px solid var(--borde);
+      border-radius: 8px; padding: 10px 12px; color: var(--suave); }
+    .obl::after { content: " *"; color: var(--rojo); }
+    .trampa { position: absolute; left: -9999px; }
+  </style>
+</head>
+<body>
+<div class="contenedor">
+  <div class="cabecera">
+    <h1>Trabaja con GELANOVA SAS</h1>
+    <p>Completa el formulario y adjunta tu hoja de vida. Toma unos 5 minutos.</p>
+  </div>
+
+  <form id="form" class="tarjeta" novalidate>
+    <h2>1. Datos personales</h2>
+    <div class="rejilla">
+      <div><label class="obl" for="tipoDocumento">Tipo de documento</label>
+        <select id="tipoDocumento" name="tipoDocumento">
+          <option value="CC">Cédula de ciudadanía</option><option value="CE">Cédula de extranjería</option>
+          <option value="PPT">Permiso por Protección Temporal (PPT)</option><option value="PA">Pasaporte</option>
+        </select></div>
+      <div><label class="obl" for="cedula">Número de documento</label><input id="cedula" name="cedula" inputmode="numeric" required></div>
+      <div><label class="obl" for="nombres">Nombres</label><input id="nombres" name="nombres" required autocomplete="given-name"></div>
+      <div><label class="obl" for="apellidos">Apellidos</label><input id="apellidos" name="apellidos" required autocomplete="family-name"></div>
+      <div><label class="obl" for="telefono">Celular</label><input id="telefono" name="telefono" inputmode="tel" required autocomplete="tel"></div>
+      <div><label for="correo">Correo electrónico</label><input id="correo" name="correo" type="email" autocomplete="email"></div>
+      <div><label class="obl" for="ciudad">Ciudad de residencia</label><input id="ciudad" name="ciudad" required></div>
+      <div><label for="direccion">Barrio / dirección</label><input id="direccion" name="direccion"></div>
+      <div><label for="fechaNacimiento">Fecha de nacimiento</label><input id="fechaNacimiento" name="fechaNacimiento" type="date"></div>
+    </div>
+
+    <h2 style="margin-top:22px">2. Perfil</h2>
+    <div class="rejilla">
+      <div><label class="obl" for="vacanteId">Cargo al que aspiras</label><select id="vacanteId" name="vacanteId" required></select></div>
+      <div><label class="obl" for="nivelEstudios">Máximo nivel de estudios</label><select id="nivelEstudios" name="nivelEstudios" required></select></div>
+      <div><label for="profesion">Profesión u oficio</label><input id="profesion" name="profesion"></div>
+      <div><label class="obl" for="experiencia">Años de experiencia en cargos similares</label>
+        <input id="experiencia" name="experiencia" type="number" min="0" max="60" step="0.5" required></div>
+      <div><label for="ultimaEmpresa">Última empresa donde trabajaste</label><input id="ultimaEmpresa" name="ultimaEmpresa"></div>
+      <div><label for="aspiracion">Aspiración salarial (COP mensual)</label><input id="aspiracion" name="aspiracion" inputmode="numeric"></div>
+      <div><label for="disponibilidad">Disponibilidad para iniciar</label>
+        <select id="disponibilidad" name="disponibilidad"><option>Inmediata</option><option>15 días</option><option>30 días</option><option>Más de 30 días</option></select></div>
+    </div>
+    <p id="reqVacante" class="suave"></p>
+
+    <h2 style="margin-top:22px">3. Hoja de vida</h2>
+    <label class="obl" for="archivo">Adjunta tu hoja de vida (PDF, Word o imagen, máximo <span id="maxMb">5</span> MB)</label>
+    <input id="archivo" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" required>
+
+    <h2 style="margin-top:22px">4. Autorización de datos personales</h2>
+    <div class="legal">
+      En cumplimiento de la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015), autorizo de manera
+      previa, expresa e informada a <strong class="nomEmpresa">GELANOVA SAS</strong>, como responsable del tratamiento, para recolectar, almacenar, usar y consultar mis
+      datos personales y los documentos que adjunto, con la finalidad exclusiva de adelantar procesos de selección de personal:
+      evaluar mi perfil, aplicar entrevistas y pruebas psicotécnicas y de conocimiento, verificar referencias laborales y personales,
+      y consultar antecedentes en las bases de datos públicas oficiales (Procuraduría, Contraloría, Policía Nacional y Registro
+      Nacional de Medidas Correctivas). Entiendo que la empresa conservará el registro de mis postulaciones y de sus resultados para
+      la gestión de futuros procesos. Como titular puedo conocer, actualizar, rectificar y suprimir mis datos, revocar esta
+      autorización y presentar quejas ante la Superintendencia de Industria y Comercio, escribiendo al área de Recursos Humanos.
+      No estoy obligado(a) a suministrar datos sensibles.
+    </div>
+    <label class="check"><input type="checkbox" id="autoriza"> <span>He leído y <strong>autorizo</strong> el tratamiento de mis datos personales en los términos anteriores.</span></label>
+    <label class="check"><input type="checkbox" id="veraz"> <span>Declaro que la información suministrada es verdadera y puede ser verificada.</span></label>
+
+    <input class="trampa" id="sitio" name="sitio" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <div id="error" class="error" role="alert"></div>
+    <div class="fila-btns"><button class="btn" id="enviar" type="submit">Enviar postulación</button></div>
+  </form>
+
+  <div id="gracias" class="tarjeta oculto" style="text-align:center;padding:36px 20px">
+    <h1>¡Gracias por postularte!</h1>
+    <p>Recibimos tu información. Si tu perfil avanza en el proceso, te contactaremos por teléfono o correo.</p>
+  </div>
+</div>
+
+<script>
+  var VACANTES = [];
+  var MAX_MB = 5;
+  var $ = function (id) { return document.getElementById(id); };
+
+  google.script.run.withSuccessHandler(function (d) {
+    if (!d.activo) { $('form').innerHTML = '<h2>Convocatoria cerrada</h2><p>En este momento no estamos recibiendo postulaciones por este medio. Gracias por tu interés.</p>'; return; }
+    if (d.empresa) { document.querySelector('.cabecera h1').textContent = 'Trabaja con ' + d.empresa; document.title = 'Trabaja con ' + d.empresa; document.querySelectorAll('.nomEmpresa').forEach(function (e) { e.textContent = d.empresa; }); }
+    VACANTES = d.vacantes; MAX_MB = d.maxMb; $('maxMb').textContent = MAX_MB;
+    var sel = $('vacanteId');
+    sel.innerHTML = '<option value="">Selecciona…</option>' + d.vacantes.map(function (v) {
+      return '<option value="' + esc(v.id) + '">' + esc(v.cargo) + (v.ciudad ? ' — ' + esc(v.ciudad) : '') + '</option>';
+    }).join('') + '<option value="ESPONTANEA">Otro cargo / postulación espontánea</option>';
+    $('nivelEstudios').innerHTML = '<option value="">Selecciona…</option>' + d.nivelesEstudio.map(function (n) {
+      return '<option>' + esc(n) + '</option>'; }).join('');
+  }).withFailureHandler(mostrarError).datosFormularioPublico();
+
+  $('vacanteId').addEventListener('change', function () {
+    var v = VACANTES.filter(function (x) { return x.id === $('vacanteId').value; })[0];
+    $('reqVacante').textContent = v && v.requisitos ? 'Requisitos del cargo: ' + v.requisitos : '';
+  });
+
+  $('form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    $('error').textContent = '';
+    var f = $('form');
+    var datos = {};
+    ['tipoDocumento', 'cedula', 'nombres', 'apellidos', 'telefono', 'correo', 'ciudad', 'direccion', 'fechaNacimiento',
+      'vacanteId', 'nivelEstudios', 'profesion', 'experiencia', 'ultimaEmpresa', 'aspiracion', 'disponibilidad', 'sitio']
+      .forEach(function (k) { datos[k] = f.elements[k].value.trim(); });
+    if (datos.vacanteId === 'ESPONTANEA') { datos.vacanteId = ''; datos.vacante = 'Postulación espontánea'; }
+    datos.autoriza = $('autoriza').checked;
+
+    var faltan = Array.prototype.filter.call(f.querySelectorAll('[required]'), function (el) { return !el.value.trim(); });
+    if (faltan.length) { faltan[0].focus(); return mostrarError('Completa los campos obligatorios (marcados con *).'); }
+    if (!datos.autoriza) return mostrarError('Para continuar debes autorizar el tratamiento de tus datos personales.');
+    if (!$('veraz').checked) return mostrarError('Confirma que la información es verdadera.');
+
+    var archivo = $('archivo').files[0];
+    if (archivo.size > MAX_MB * 1024 * 1024) return mostrarError('La hoja de vida supera ' + MAX_MB + ' MB.');
+
+    var btn = $('enviar'); btn.disabled = true; btn.innerHTML = '<span class="cargando"></span> Enviando…';
+    var lector = new FileReader();
+    lector.onload = function () {
+      datos.archivo = { nombre: archivo.name, tipo: archivo.type || tipoPorExtension(archivo.name), base64: lector.result.split(',')[1] };
+      google.script.run.withSuccessHandler(function () {
+        $('form').classList.add('oculto'); $('gracias').classList.remove('oculto'); window.scrollTo(0, 0);
+      }).withFailureHandler(function (e) {
+        btn.disabled = false; btn.textContent = 'Enviar postulación'; mostrarError(e);
+      }).enviarPostulacionPublica(datos);
+    };
+    lector.readAsDataURL(archivo);
+  });
+
+  function tipoPorExtension(n) {
+    var ext = n.split('.').pop().toLowerCase();
+    return { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', doc: 'application/msword',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }[ext] || '';
+  }
+  function mostrarError(e) { $('error').textContent = (e && e.message) ? e.message : String(e); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+</script>
+</body>
+</html>

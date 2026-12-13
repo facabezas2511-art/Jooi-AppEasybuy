@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Estilos'); ?>
+  <style>
+    body { min-height: 100vh; }
+    #login { max-width: 380px; margin: 10vh auto; padding: 0 16px; }
+    .marco { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+    nav { background: var(--azul); color: #fff; padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; }
+    nav .marca { font-weight: 700; font-size: 1.05rem; padding: 4px 10px 14px; border-bottom: 1px solid #ffffff22; margin-bottom: 8px; }
+    nav button { background: none; border: 0; color: #dfe7f2; text-align: left; padding: 9px 12px; border-radius: 8px; font: inherit; cursor: pointer; }
+    nav button:hover { background: #ffffff14; color: #fff; }
+    nav button.activo { background: #ffffff24; color: #fff; font-weight: 600; }
+    nav .pie { margin-top: auto; font-size: .82rem; color: #c4d2e4; padding: 10px; border-top: 1px solid #ffffff22; }
+    main { padding: 24px; max-width: 1150px; width: 100%; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: #fff; border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; }
+    .kpi .num { font-size: 1.8rem; font-weight: 700; }
+    .kpi .lbl { color: var(--suave); font-size: .85rem; }
+    .kpi.alerta .num { color: var(--rojo); }
+    .kpi.ok .num { color: var(--verde); }
+    .barra { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: .88rem; }
+    .barra .nom { width: 46%; } .barra .pista { flex: 1; background: #edf1f6; border-radius: 4px; height: 12px; }
+    .barra .rel { background: var(--azul-2); height: 12px; border-radius: 4px; }
+    .post { border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; margin-bottom: 12px; background: #fff; }
+    .post .cab { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px 18px; font-size: .9rem; }
+    .datos b { color: var(--suave); font-weight: 600; display: block; font-size: .78rem; text-transform: uppercase; }
+    .notas { white-space: pre-wrap; background: #f8fafc; border-radius: 6px; padding: 8px; font-size: .85rem; margin-top: 8px; }
+    .grande { font-size: 1.3rem; padding: 12px 14px; }
+    .fondo-modal { position: fixed; inset: 0; background: #0d1b2a88; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal { background: #fff; border-radius: var(--radio); max-width: 560px; width: 100%; max-height: 92vh; overflow-y: auto; padding: 20px; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: var(--texto); color: #fff; padding: 12px 16px; border-radius: 8px;
+      z-index: 60; max-width: 360px; box-shadow: 0 6px 20px #0003; }
+    #toast.err { background: var(--rojo); }
+    @media print {
+      nav, .no-imprimir, #toast, .fila-btns { display: none !important; }
+      .marco { display: block; } main { padding: 0; max-width: none; }
+      .tarjeta, .post { border: 1px solid #ccc; break-inside: avoid; }
+      body { background: #fff; font-size: 12px; }
+      select, input, textarea { border: 0; padding: 0; appearance: none; -webkit-appearance: none; background: none; }
+    }
+    @media (max-width: 800px) {
+      .marco { grid-template-columns: 1fr; }
+      nav { flex-direction: row; flex-wrap: wrap; padding: 10px; }
+      nav .marca { width: 100%; border: 0; padding-bottom: 4px; margin: 0; }
+      nav .pie { width: 100%; margin-top: 4px; }
+      main { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ───── Ingreso ───── -->
+<div id="login" class="oculto">
+  <div class="tarjeta">
+    <h1 id="lEmpresa">GELANOVA SAS</h1>
+    <p style="margin:-6px 0 6px;font-weight:600">Plataforma de Recursos Humanos</p>
+    <p class="suave">Ingreso exclusivo para el equipo de Recursos Humanos.</p>
+    <form id="formLogin">
+      <label for="lUsuario">Usuario</label><input id="lUsuario" autocomplete="username" required>
+      <label for="lClave">Clave</label><input id="lClave" type="password" autocomplete="current-password" required>
+      <div id="lError" class="error"></div>
+      <div class="fila-btns"><button class="btn" type="submit">Ingresar</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- ───── App ───── -->
+<div id="app" class="marco oculto">
+  <nav id="menu">
+    <div class="marca"><span id="marcaEmpresa">GELANOVA SAS</span><br><span style="font-weight:400;font-size:.8rem;opacity:.8">Recursos Humanos</span></div>
+    <button data-v="inicio">Inicio</button>
+    <button data-v="verificar">Verificar cédula</button>
+    <button data-v="candidatos">Candidatos</button>
+    <button data-v="nueva">Registrar postulación</button>
+    <button data-v="vacantes">Vacantes</button>
+    <button data-v="link" data-mod="linkPublico">Link para candidatos</button>
+    <button data-v="liquidaciones" data-mod="liquidaciones">Liquidaciones</button>
+    <button data-v="desempeno" data-mod="desempeno">Gestión de desempeño</button>
+    <button data-v="nomina" data-mod="nomina">Nómina</button>
+    <button data-v="configuracion" data-jefe="1">Configuración</button>
+    <button data-v="cuenta">Mi cuenta</button>
+    <div class="pie"><span id="quien"></span><br><a href="#" id="salir" style="color:#fff">Cerrar sesión</a></div>
+  </nav>
+  <main id="vista"></main>
+</div>
+
+<div id="toast" class="oculto"></div>
+
+<script>
+var TOKEN = null, SESION = null, CFG = null;
+var $ = function (id) { return document.getElementById(id); };
+var VISTA = $('vista');
+
+// ─── Utilidades ───
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function msgErr(e) { return String((e && e.message) || e).replace(/^(Exception|Error):\s*/, ''); }
+function toast(t, err) { var el = $('toast'); el.textContent = t; el.className = err ? 'err' : ''; clearTimeout(toast.t); toast.t = setTimeout(function () { el.className = 'oculto'; }, 4500); }
+function esJefe() { return SESION && SESION.rol === CFG.roles.JEFE; }
+
+function api(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (ok, mal) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
+      if (msgErr(e).indexOf('SESION_EXPIRADA') >= 0) { salir(true); return mal(new Error('Tu sesión expiró. Ingresa de nuevo.')); }
+      mal(e);
+    });
+    r[fn].apply(r, [TOKEN].concat(args));
+  });
+}
+
+function cargando() { VISTA.innerHTML = '<div class="tarjeta suave">Cargando…</div>'; }
+
+function chipEtapa(e) {
+  var c = { Aprobado: 'verde', Rechazado: 'rojo', 'Desistió': '', Postulado: 'azul' }[e];
+  return '<span class="chip ' + (c === undefined ? 'amarillo' : c) + '">' + esc(e) + '</span>';
+}
+function chipPrecal(p) {
+  if (!p) return '';
+  return '<span class="chip ' + (p === 'Cumple' ? 'verde' : (p.indexOf('No cumple') === 0 ? 'rojo' : '')) + '">' + esc(p) + '</span>';
+}
+function chipAlerta(a) { return a ? '<span class="chip ' + (a === 'Precaución' ? 'amarillo' : 'rojo') + '">⚠ ' + esc(a) + '</span>' : ''; }
+
+function leerArchivo(input) {
+  return new Promise(function (ok, mal) {
+    var f = input && input.files && input.files[0];
+    if (!f) return ok(null);
+    if (f.size > CFG.maxMb * 1024 * 1024) return mal(new Error('El archivo supera ' + CFG.maxMb + ' MB.'));
+    var r = new FileReader();
+    r.onload = function () { ok({ nombre: f.name, tipo: f.type, base64: r.result.split(',')[1] }); };
+    r.onerror = function () { mal(new Error('No se pudo leer el archivo.')); };
+    r.readAsDataURL(f);
+  });
+}
+
+function modal(titulo, cuerpo, textoOk, alAceptar, claseBtn) {
+  var fondo = document.createElement('div');
+  fondo.className = 'fondo-modal';
+  fondo.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h2>' + esc(titulo) + '</h2>' + cuerpo +
+    '<div class="error" id="mErr"></div><div class="fila-btns"><button class="btn ' + (claseBtn || '') + '" id="mOk">' + esc(textoOk) +
+    '</button><button class="btn sec" id="mNo">Cancelar</button></div></div>';
+  document.body.appendChild(fondo);
+  var cerrar = function () { fondo.remove(); };
+  fondo.querySelector('#mNo').onclick = cerrar;
+  fondo.querySelector('#mOk').onclick = function () {
+    var b = this; b.disabled = true;
+    Promise.resolve().then(function () { return alAceptar(fondo); }).then(cerrar).catch(function (e) {
+      b.disabled = false; fondo.querySelector('#mErr').textContent = msgErr(e);
+    });
+  };
+  var primero = fondo.querySelector('select, input, textarea'); if (primero) primero.focus();
+  return fondo;
+}
+
+function opciones(lista, sel) { return lista.map(function (x) { return '<option' + (x === sel ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
+
+// ─── Sesión ───
+$('formLogin').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  $('lError').textContent = '';
+  var b = ev.target.querySelector('button'); b.disabled = true;
+  google.script.run.withSuccessHandler(function (r) {
+    b.disabled = false; TOKEN = r.token; SESION = r.sesion; CFG = r.config;
+    try { sessionStorage.setItem('rrhh', JSON.stringify({ token: TOKEN, sesion: SESION, config: CFG })); } catch (e) {}
+    entrar(r.debeCambiarClave);
+  }).withFailureHandler(function (e) { b.disabled = false; $('lError').textContent = msgErr(e); })
+    .iniciarSesion($('lUsuario').value, $('lClave').value);
+});
+
+function entrar(debeCambiar) {
+  $('login').classList.add('oculto'); $('app').classList.remove('oculto');
+  $('quien').textContent = SESION.nombre;
+  if (!esJefe()) document.querySelector('[data-v="vacantes"]').textContent = 'Vacantes (consulta)';
+  aplicarModulos();
+  ir(debeCambiar ? 'cuenta' : 'inicio', debeCambiar ? { obligatorio: true } : null);
+  // Refresca la configuración por si el Jefe la cambió en otra sesión.
+  api('obtenerConfiguracion').then(function (c) { CFG = c; guardarLocal(); aplicarModulos(); }).catch(function () {});
+}
+function mod(m) { return !CFG.modulos || CFG.modulos[m] !== false; }
+function aplicarModulos() {
+  if (CFG.empresa) { $('marcaEmpresa').textContent = CFG.empresa; $('lEmpresa').textContent = CFG.empresa; }
+  document.querySelectorAll('nav [data-mod]').forEach(function (b) { b.classList.toggle('oculto', !mod(b.getAttribute('data-mod'))); });
+  document.querySelectorAll('nav [data-jefe]').forEach(function (b) { b.classList.toggle('oculto', !esJefe()); });
+}
+function guardarLocal() { try { sessionStorage.setItem('rrhh', JSON.stringify({ token: TOKEN, sesion: SESION, config: CFG })); } catch (e) {} }
+
+function salir(expirada) {
+  if (TOKEN && !expirada) google.script.run.cerrarSesion(TOKEN);
+  TOKEN = null; try { sessionStorage.removeItem('rrhh'); } catch (e) {}
+  $('app').classList.add('oculto'); $('login').classList.remove('oculto');
+  if (expirada) $('lError').textContent = 'Tu sesión expiró. Ingresa de nuevo.';
+}
+$('salir').onclick = function (e) { e.preventDefault(); salir(); };
+
+$('menu').addEventListener('click', function (e) { var v = e.target.getAttribute('data-v'); if (v) ir(v); });
+
+function ir(v, arg) {
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('activo', b.getAttribute('data-v') === v); });
+  window.scrollTo(0, 0);
+  (VISTAS[v] || VISTAS.inicio)(arg);
+}
+
+// ─── Vistas ───
+var VISTAS = {};
+
+VISTAS.inicio = function () {
+  cargando();
+  api('resumenInicio').then(function (d) {
+    var k = d.kpis;
+    var tile = function (n, l, c) { return '<div class="kpi ' + (c || '') + '"><div class="num">' + n + '</div><div class="lbl">' + l + '</div></div>'; };
+    var maxM = Math.max.apply(null, [1].concat(Object.keys(d.motivosRechazo).map(function (m) { return d.motivosRechazo[m]; })));
+    var tabla = function (lista, vacio) {
+      if (!lista.length) return '<p class="suave">' + vacio + '</p>';
+      return '<div class="tabla-scroll"><table><tr><th>Fecha</th><th>Candidato</th><th>Vacante</th><th>Precalificación</th><th>Etapa</th><th>Observación</th></tr>' +
+        lista.map(function (p) {
+          return '<tr class="clic" data-ced="' + esc(p.cedula) + '"><td>' + esc(p.fecha) + '</td><td><strong>' + esc(p.nombre) + '</strong><br><span class="suave">' + esc(p.cedula) +
+            '</span></td><td>' + esc(p.vacante) + '<br><span class="suave">' + esc(p.fuente) + '</span></td><td>' + chipPrecal(p.precal) + '</td><td>' + chipEtapa(p.etapa) +
+            '</td><td>' + chipAlerta(p.alerta) + ' ' + (p.marca ? '<span class="suave">' + esc(p.marca) + '</span>' : '') + '</td></tr>';
+        }).join('') + '</table></div>';
+    };
+    VISTA.innerHTML = '<h1>Hola, ' + esc(SESION.nombre.split(' ')[0]) + '</h1>' +
+      '<div class="kpis">' + tile(k.nuevosCumplen, 'Nuevos que cumplen requisitos', 'ok') + tile(k.porRevisar, 'Postulaciones con alerta o reincidencia', k.porRevisar ? 'alerta' : '') +
+      tile(k.postulacionesMes, 'Postulaciones este mes') + tile(k.enProceso, 'En proceso') + tile(k.aprobadosMes, 'Aprobados este mes') +
+      tile(k.rechazadosMes, 'Rechazados este mes') + tile(k.recurrentes, 'Candidatos que se repiten') + tile(k.alertasActivas, 'Alertas activas', k.alertasActivas ? 'alerta' : '') +
+      (d.liquidaciones ? tile(d.liquidaciones.vencidas, 'Liquidaciones vencidas', d.liquidaciones.vencidas ? 'alerta' : '') + tile(pesos(d.liquidaciones.saldo), d.liquidaciones.pendientes + ' liquidación(es) por pagar') : '') + '</div>' +
+      (d.porRevisar.length ? '<div class="tarjeta"><h2>⚠ Revisar antes de contactar</h2><p class="suave">Se postularon personas con alertas, rechazos previos o varias postulaciones. El candidato no ve esta marca.</p>' + tabla(d.porRevisar, '') + '</div>' : '') +
+      (mod('entrevistas') ? '<div class="tarjeta"><h2>Próximas entrevistas</h2>' + (d.proximasEntrevistas.length ? '<div class="tabla-scroll"><table><tr><th>Fecha y hora</th><th>Candidato</th><th>Modalidad</th><th></th></tr>' +
+        d.proximasEntrevistas.map(function (x) {
+          return '<tr class="clic" data-ced="' + esc(x.cedula) + '"><td><strong>' + esc(x.inicio) + '</strong></td><td>' + esc(x.nombre) + '<br><span class="suave">' + esc(x.telefono) + '</span></td><td>' + esc(x.modalidad) +
+            '<br><span class="suave">' + esc(x.lugar) + '</span></td><td>' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" onclick="event.stopPropagation()">Ver en Calendar</a>' : '') + '</td></tr>';
+        }).join('') + '</table></div>' : '<p class="suave">No hay entrevistas programadas.</p>') + '</div>' : '') +
+      '<div class="tarjeta"><h2>Cola de trabajo: nuevos que cumplen requisitos</h2><p class="suave">Llegaron por el link o fueron registrados y cumplen experiencia y estudios mínimos de la vacante. Empieza por aquí.</p>' +
+      tabla(d.nuevosCumplen, 'No hay postulaciones nuevas que cumplan requisitos.') + '</div>' +
+      '<div class="tarjeta"><h2>Últimas postulaciones</h2>' + tabla(d.recientes, 'Aún no hay postulaciones. Comparte el link para candidatos.') + '</div>' +
+      '<div class="tarjeta"><h2>Motivos de rechazo</h2>' + (Object.keys(d.motivosRechazo).length ? Object.keys(d.motivosRechazo).sort(function (a, b) { return d.motivosRechazo[b] - d.motivosRechazo[a]; }).map(function (m) {
+        var n = d.motivosRechazo[m];
+        return '<div class="barra"><span class="nom">' + esc(m) + '</span><span class="pista"><span class="rel" style="display:block;width:' + (n / maxM * 100) + '%"></span></span><strong>' + n + '</strong></div>';
+      }).join('') : '<p class="suave">Sin rechazos registrados.</p>') + '</div>';
+    VISTA.querySelectorAll('tr[data-ced]').forEach(function (tr) { tr.onclick = function () { ir('ficha', tr.getAttribute('data-ced')); }; });
+  }).catch(function (e) { VISTA.innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+};
+
+VISTAS.verificar = function () {
+  VISTA.innerHTML = '<h1>Verificar cédula</h1><div class="tarjeta"><p class="suave">Antes de llamar o recibir a alguien, escribe su documento: verás si ya se postuló, cuántas veces, por qué fue rechazado y si tiene alertas.</p>' +
+    '<form id="fVer" style="display:flex;gap:10px;flex-wrap:wrap"><input id="vCed" class="grande" style="flex:1;min-width:220px" placeholder="Número de documento" inputmode="numeric" autofocus>' +
+    '<button class="btn">Verificar</button></form></div><div id="vRes"></div>';
+  $('fVer').onsubmit = function (e) {
+    e.preventDefault();
+    var res = $('vRes'); res.innerHTML = '<div class="tarjeta suave">Buscando…</div>';
+    api('verificarCedula', $('vCed').value).then(function (r) {
+      if (!r.existe) {
+        res.innerHTML = '<div class="aviso verde"><strong>Documento ' + esc(r.cedula) + ': no tiene registros en la empresa.</strong> Es la primera vez que se presenta.</div>' +
+          '<button class="btn" id="vNueva">Registrar postulación</button>';
+        $('vNueva').onclick = function () { ir('nueva', { cedula: r.cedula }); };
+        return;
+      }
+      res.innerHTML = '';
+      res.appendChild(renderFicha(r.ficha));
+    }).catch(function (e) { res.innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+  };
+};
+
+VISTAS.candidatos = function () {
+  VISTA.innerHTML = '<h1>Candidatos</h1><div class="tarjeta"><div class="rejilla">' +
+    '<div><label>Buscar</label><input id="fTexto" placeholder="Nombre, cédula, correo o teléfono"></div>' +
+    '<div><label>Etapa actual</label><select id="fEstado"><option value="">Todas</option>' + opciones(CFG.etapas) + '</select></div>' +
+    '<div><label>Filtro</label><select id="fEsp"><option value="">Todos</option><option value="recurrentes">Se han postulado más de una vez</option><option value="alerta">Con alerta activa</option></select></div>' +
+    '</div></div><div id="cLista" class="tarjeta suave">Cargando…</div>';
+  var t;
+  var buscar = function () {
+    var esp = $('fEsp').value;
+    api('listarCandidatos', { texto: $('fTexto').value, estado: $('fEstado').value, recurrentes: esp === 'recurrentes', alerta: esp === 'alerta' ? 'SI' : '' }).then(function (l) {
+      $('cLista').className = 'tarjeta';
+      $('cLista').innerHTML = !l.length ? '<p class="suave">Sin resultados.</p>' : '<p class="suave">' + l.length + ' candidato(s)</p><div class="tabla-scroll"><table><tr><th>Candidato</th><th>Contacto</th><th>Última vacante</th><th>Postulaciones</th><th>Etapa</th><th></th></tr>' +
+        l.map(function (c) {
+          return '<tr class="clic" data-ced="' + esc(c.cedula) + '"><td><strong>' + esc(c.nombre) + '</strong><br><span class="suave">' + esc(c.cedula) + ' · ' + esc(c.ciudad) + '</span></td><td>' +
+            esc(c.telefono) + '<br><span class="suave">' + esc(c.correo) + '</span></td><td>' + esc(c.vacante) + '<br><span class="suave">' + esc(c.ultima) + '</span></td><td>' +
+            (c.total > 1 ? '<span class="chip amarillo">' + c.total + ' veces</span>' : '1') + '</td><td>' + chipEtapa(c.estado) + '</td><td>' + chipAlerta(c.alerta) + '</td></tr>';
+        }).join('') + '</table></div>';
+      $('cLista').querySelectorAll('tr[data-ced]').forEach(function (tr) { tr.onclick = function () { ir('ficha', tr.getAttribute('data-ced')); }; });
+    }).catch(function (e) { $('cLista').innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+  };
+  $('fTexto').oninput = function () { clearTimeout(t); t = setTimeout(buscar, 350); };
+  $('fEstado').onchange = buscar; $('fEsp').onchange = buscar;
+  buscar();
+};
+
+VISTAS.ficha = function (cedula) {
+  cargando();
+  api('obtenerFicha', cedula).then(function (f) {
+    VISTA.innerHTML = '<p><a href="#" id="volver">← Volver a candidatos</a></p>';
+    VISTA.appendChild(renderFicha(f));
+    $('volver').onclick = function (e) { e.preventDefault(); ir('candidatos'); };
+  }).catch(function (e) { VISTA.innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+};
+
+/** Ficha completa del candidato (se usa en Verificar y en Candidatos). */
+function renderFicha(f) {
+  var c = f.candidato;
+  var cont = document.createElement('div');
+  var activas = f.alertas.filter(function (a) { return a.Activa === 'SI'; });
+  cont.innerHTML =
+    '<div class="tarjeta"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px"><div><h1 style="margin-bottom:2px">' + esc(c.Nombres + ' ' + c.Apellidos) + '</h1>' +
+    '<span class="suave">' + esc(c.TipoDocumento) + ' ' + esc(c.Cedula) + '</span></div><div>' + chipEtapa(c.EstadoActual) + ' <span class="chip">' + f.totalPostulaciones + ' postulación(es)</span></div></div>' +
+    '<div class="aviso ' + f.semaforo + '"><strong>' + esc(f.mensaje) + '</strong></div>' +
+    activas.map(function (a) {
+      return '<div class="aviso ' + (a.Nivel === 'Precaución' ? 'amarillo' : 'rojo') + '"><strong>⚠ ' + esc(a.Nivel) + '</strong> · ' + esc(a.Categoria) + '<br>' + esc(a.Motivo) +
+        '<br><span class="suave">Registrada el ' + esc(a.Fecha) + ' por ' + esc(a.RegistradoPor) + (a.SoporteURL ? ' · <a href="' + esc(a.SoporteURL) + '" target="_blank">Ver soporte</a>' : '') + '</span>' +
+        (esJefe() ? ' <button class="btn sec peq" data-levantar="' + esc(a.IdAlerta) + '">Levantar alerta</button>' : '') + '</div>';
+    }).join('') +
+    '<div class="datos" style="margin-top:12px">' +
+    [['Celular', c.Telefono], ['Correo', c.Correo], ['Ciudad', c.Ciudad], ['Dirección', c.Direccion], ['Nacimiento', c.FechaNacimiento], ['Estudios', c.NivelEstudios],
+      ['Profesión', c.Profesion], ['Primera postulación', c.PrimeraPostulacion], ['Autorización de datos', c.AutorizacionDatos ? c.AutorizacionDatos + ' (' + c.VersionAutorizacion + ')' : 'No registrada']]
+      .map(function (x) { return '<div><b>' + x[0] + '</b>' + esc(x[1] || '—') + '</div>'; }).join('') +
+    (c.CarpetaDrive ? '<div><b>Documentos</b><a href="' + esc(c.CarpetaDrive) + '" target="_blank">Abrir carpeta en Drive</a></div>' : '') + '</div>' +
+    '<div class="fila-btns"><button class="btn" data-acc="nueva">Nueva postulación</button><button class="btn sec" data-acc="editar">Editar datos</button>' +
+    (esJefe() && mod('alertas') ? '<button class="btn peligro" data-acc="alerta">Crear alerta</button>' : '') + '</div></div>' +
+    '<h2>Historial de postulaciones</h2>' +
+    f.postulaciones.map(function (p) {
+      return '<div class="post"><div class="cab"><div><strong>' + esc(p.Vacante) + '</strong> <span class="suave">· ' + esc(p.Fecha) + ' · ' + esc(p.Fuente) + '</span></div><div>' +
+        chipPrecal(p.Precalificacion) + ' ' + chipEtapa(p.Etapa) + '</div></div>' +
+        (p.MarcaRevision ? '<div class="aviso amarillo" style="margin:8px 0">' + esc(p.MarcaRevision) + ' <button class="btn sec peq" data-revisado="' + esc(p.IdPostulacion) + '">Marcar como revisado</button></div>' : '') +
+        '<div class="datos" style="margin-top:8px">' +
+        [['Experiencia', p.AniosExperiencia ? p.AniosExperiencia + ' años' : ''], ['Última empresa', p.UltimaEmpresa], ['Aspiración', p.AspiracionSalarial], ['Disponibilidad', p.Disponibilidad], ['Registró', p.RegistradoPor]]
+          .map(function (x) { return '<div><b>' + x[0] + '</b>' + esc(x[1] || '—') + '</div>'; }).join('') +
+        (p.HojaVidaURL ? '<div><b>Hoja de vida</b><a href="' + esc(p.HojaVidaURL) + '" target="_blank">Ver archivo</a></div>' : '') + '</div>' +
+        (p.Etapa === 'Rechazado' ? '<div class="aviso rojo"><strong>Motivo del rechazo:</strong> ' + esc(p.CategoriaRechazo) + '<br>' + esc(p.MotivoRechazo) +
+          (p.SoporteRechazoURL ? '<br><a href="' + esc(p.SoporteRechazoURL) + '" target="_blank">Ver soporte</a>' : '') + '<br><span class="suave">' + esc(p.ActualizadoPor) + ' · ' + esc(p.Actualizado) + '</span></div>' : '') +
+        (p.Notas ? '<div class="notas">' + esc(p.Notas) + '</div>' : '') +
+        bloqueEntrevistas(f, p) + bloqueCompetencias(f, p) +
+        '<div class="fila-btns"><select data-etapa="' + esc(p.IdPostulacion) + '" style="width:auto">' + opciones(CFG.etapas, p.Etapa) + '</select>' +
+        (mod('entrevistas') ? '<button class="btn peq" data-agendar="' + esc(p.IdPostulacion) + '">📅 Agendar entrevista</button>' : '') +
+        (mod('pruebas') ? '<button class="btn sec peq" data-eval="' + esc(p.IdPostulacion) + '">Pruebas y competencias</button>' : '') +
+        '<button class="btn sec peq" data-nota="' + esc(p.IdPostulacion) + '">Agregar nota</button></div></div>';
+    }).join('') +
+    (f.alertas.filter(function (a) { return a.Activa !== 'SI'; }).length ? '<h3>Alertas levantadas</h3>' + f.alertas.filter(function (a) { return a.Activa !== 'SI'; }).map(function (a) {
+      return '<div class="post suave">' + esc(a.Nivel) + ' · ' + esc(a.Categoria) + ' (' + esc(a.Fecha) + ') — levantada el ' + esc(a.FechaLevantamiento) + ' por ' + esc(a.LevantadoPor) + ': ' + esc(a.MotivoLevantamiento) + '</div>';
+    }).join('') : '');
+
+  var refrescar = function (nueva) { var n = renderFicha(nueva); cont.replaceWith(n); };
+
+  cont.querySelectorAll('[data-eval]').forEach(function (b) { b.onclick = function () { ir('evaluacion', b.getAttribute('data-eval')); }; });
+  cont.querySelectorAll('[data-agendar]').forEach(function (b) {
+    b.onclick = function () {
+      var manana = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      modal('Agendar entrevista · ' + c.Nombres, '<div class="rejilla"><div><label>Fecha</label><input type="date" id="eFecha" value="' + manana + '"></div>' +
+        '<div><label>Hora</label><input type="time" id="eHora" value="09:00"></div><div><label>Duración (min)</label><input type="number" id="eDur" value="45" min="15" step="15"></div>' +
+        '<div><label>Modalidad</label><select id="eMod">' + opciones(CFG.modalidades) + '</select></div></div>' +
+        '<label>Lugar o enlace de videollamada</label><input id="eLugar" placeholder="Ej.: Oficina principal, piso 2 · o enlace de Meet/Zoom">' +
+        '<label>Correos de otros entrevistadores (opcional, separados por coma)</label><input id="eInv" placeholder="jefe.area@empresa.com">' +
+        '<label>Notas para el entrevistador</label><textarea id="eObs"></textarea>' +
+        '<label class="check"><input type="checkbox" id="eEquipo" checked> <span>Invitar a todo el equipo de RR.HH. (aparece en su Google Calendar)</span></label>' +
+        (c.Correo ? '<label class="check"><input type="checkbox" id="eCand"> <span>Enviar invitación de Calendar al candidato (' + esc(c.Correo) + ')</span></label>' : '<p class="suave">El candidato no tiene correo: recuérdale por WhatsApp.</p>') +
+        '<p class="suave">Se crea en el calendario "Entrevistas RRHH" con recordatorios 1 día y 1 hora antes.</p>', 'Agendar', function (m) {
+        var q = function (s) { var el = m.querySelector(s); return el ? (el.type === 'checkbox' ? el.checked : el.value) : ''; };
+        return api('agendarEntrevista', b.getAttribute('data-agendar'), { fecha: q('#eFecha'), hora: q('#eHora'), duracion: q('#eDur'), modalidad: q('#eMod'), lugar: q('#eLugar'),
+          entrevistadores: q('#eInv'), observaciones: q('#eObs'), avisarEquipo: q('#eEquipo'), invitarCandidato: q('#eCand') })
+          .then(function (n) { toast('Entrevista agendada en Google Calendar'); refrescar(n); });
+      });
+    };
+  });
+  cont.querySelectorAll('[data-ent]').forEach(function (b) {
+    b.onclick = function () {
+      var estado = b.getAttribute('data-estado');
+      modal('Entrevista: ' + estado, '<label>Observación (opcional)</label><textarea id="entObs" placeholder="' + (estado === 'Realizada' ? 'Impresión general de la entrevista' : '') + '"></textarea>' +
+        (estado === 'Cancelada' ? '<p class="suave">El evento se eliminará de Google Calendar.</p>' : ''), 'Guardar', function (m) {
+        return api('actualizarEntrevista', b.getAttribute('data-ent'), estado, m.querySelector('#entObs').value).then(function (n) { toast('Entrevista: ' + estado); refrescar(n); });
+      }, estado === 'Cancelada' ? 'peligro' : '');
+    };
+  });
+
+  cont.querySelector('[data-acc="nueva"]').onclick = function () { ir('nueva', { cedula: c.Cedula, candidato: c }); };
+  cont.querySelector('[data-acc="editar"]').onclick = function () {
+    var campos = [['Nombres', 'Nombres'], ['Apellidos', 'Apellidos'], ['Telefono', 'Celular'], ['Correo', 'Correo'], ['Ciudad', 'Ciudad'], ['Direccion', 'Dirección'], ['Profesion', 'Profesión']];
+    modal('Editar datos', '<div class="rejilla">' + campos.map(function (x) { return '<div><label>' + x[1] + '</label><input data-k="' + x[0] + '" value="' + esc(c[x[0]]) + '"></div>'; }).join('') +
+      '<div><label>Nivel de estudios</label><select data-k="NivelEstudios"><option value=""></option>' + opciones(CFG.nivelesEstudio, c.NivelEstudios) + '</select></div></div>', 'Guardar', function (m) {
+      var d = {}; m.querySelectorAll('[data-k]').forEach(function (el) { d[el.getAttribute('data-k')] = el.value; });
+      return api('actualizarDatosCandidato', c.Cedula, d).then(function (n) { toast('Datos actualizados'); refrescar(n); });
+    });
+  };
+  var bAlerta = cont.querySelector('[data-acc="alerta"]');
+  if (bAlerta) bAlerta.onclick = function () {
+    modal('Crear alerta para ' + c.Nombres, '<div class="aviso info">Usa alertas solo por hechos objetivos y verificables. El motivo queda en el historial con tu usuario y fecha.</div>' +
+      '<label>Nivel</label><select id="aNivel">' + opciones(CFG.nivelesAlerta) + '</select>' +
+      '<label>Categoría</label><select id="aCat"><option value="">Selecciona…</option>' + opciones(CFG.categoriasRechazo) + '</select>' +
+      '<label>Motivo (hechos concretos)</label><textarea id="aMot" placeholder="Ej.: La consulta en Procuraduría del 12/03/2026 registra inhabilidad vigente."></textarea>' +
+      '<label>Soporte (opcional: PDF o imagen)</label><input type="file" id="aArch" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">', 'Crear alerta', function (m) {
+      return leerArchivo(m.querySelector('#aArch')).then(function (arch) {
+        return api('crearAlerta', c.Cedula, { nivel: m.querySelector('#aNivel').value, categoria: m.querySelector('#aCat').value, motivo: m.querySelector('#aMot').value, archivo: arch });
+      }).then(function (n) { toast('Alerta creada'); refrescar(n); });
+    }, 'peligro');
+  };
+  cont.querySelectorAll('[data-levantar]').forEach(function (b) {
+    b.onclick = function () {
+      modal('Levantar alerta', '<label>¿Por qué se levanta?</label><textarea id="lMot"></textarea>', 'Levantar', function (m) {
+        return api('levantarAlerta', b.getAttribute('data-levantar'), m.querySelector('#lMot').value).then(function (n) { toast('Alerta levantada'); refrescar(n); });
+      });
+    };
+  });
+  cont.querySelectorAll('[data-revisado]').forEach(function (b) {
+    b.onclick = function () { api('marcarRevisado', b.getAttribute('data-revisado')).then(function () { toast('Marcado como revisado'); return api('obtenerFicha', c.Cedula); }).then(refrescar).catch(function (e) { toast(msgErr(e), true); }); };
+  });
+  cont.querySelectorAll('[data-nota]').forEach(function (b) {
+    b.onclick = function () {
+      modal('Agregar nota', '<textarea id="nTxt" placeholder="Ej.: Se llamó, agenda entrevista el jueves 10 a.m."></textarea>', 'Guardar', function (m) {
+        return api('agregarNota', b.getAttribute('data-nota'), m.querySelector('#nTxt').value).then(function (n) { toast('Nota guardada'); refrescar(n); });
+      });
+    };
+  });
+  cont.querySelectorAll('[data-etapa]').forEach(function (sel) {
+    var previa = sel.value;
+    sel.onchange = function () {
+      var id = sel.getAttribute('data-etapa'), etapa = sel.value;
+      if (etapa === 'Rechazado') {
+        var m = modal('Registrar rechazo', '<div class="aviso info">El motivo queda archivado para futuras postulaciones. Escribe hechos concretos y verificables; la app bloquea motivos discriminatorios.</div>' +
+          '<label>Categoría</label><select id="rCat"><option value="">Selecciona…</option>' + opciones(CFG.categoriasRechazo) + '</select>' +
+          '<label>Motivo detallado</label><textarea id="rMot" placeholder="Ej.: Dos referencias laborales (Empresa X y Y) confirman retiro por abandono de cargo."></textarea>' +
+          '<label>Soporte (opcional)</label><input type="file" id="rArch" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">', 'Guardar rechazo', function (mm) {
+          return leerArchivo(mm.querySelector('#rArch')).then(function (arch) {
+            return api('cambiarEtapa', id, 'Rechazado', { categoria: mm.querySelector('#rCat').value, motivo: mm.querySelector('#rMot').value, archivo: arch });
+          }).then(function (n) { toast('Rechazo archivado'); refrescar(n); });
+        }, 'peligro');
+        m.querySelector('#mNo').addEventListener('click', function () { sel.value = previa; });
+        return;
+      }
+      sel.disabled = true;
+      api('cambiarEtapa', id, etapa, {}).then(function (n) { toast('Etapa actualizada: ' + etapa); refrescar(n); })
+        .catch(function (e) { sel.disabled = false; sel.value = previa; toast(msgErr(e), true); });
+    };
+  });
+  return cont;
+}
+
+function linkWhatsApp(c, x, cargo) {
+  var tel = String(c.Telefono || '').replace(/\D/g, '');
+  if (!tel) return '';
+  if (tel.length === 10) tel = '57' + tel;
+  var txt = String(CFG.mensajeWhatsApp || '').replace(/\{nombre\}/g, c.Nombres).replace(/\{cargo\}/g, cargo).replace(/\{fecha\}/g, x.Inicio).replace(/\{lugar\}/g, x.Lugar || x.Modalidad);
+  return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(txt);
+}
+function bloqueEntrevistas(f, p) {
+  var lista = (f.entrevistas || []).filter(function (x) { return x.IdPostulacion === p.IdPostulacion; });
+  if (!lista.length) return '';
+  return '<h3 style="margin-top:12px">Entrevistas</h3>' + lista.map(function (x) {
+    var wa = linkWhatsApp(f.candidato, x, p.Vacante);
+    return '<div class="aviso ' + (x.Estado === 'Programada' ? 'info' : x.Estado === 'Realizada' ? 'verde' : 'amarillo') + '" style="margin:6px 0">📅 <strong>' + esc(x.Inicio) + '</strong> · ' + esc(x.Modalidad) +
+      (x.Lugar ? ' · ' + esc(x.Lugar) : '') + ' · <span class="chip">' + esc(x.Estado) + '</span>' + (x.Observaciones ? '<div class="notas">' + esc(x.Observaciones) + '</div>' : '') +
+      (x.Estado === 'Programada' ? '<div class="fila-btns" style="margin-top:8px">' + (x.EventoURL ? '<a class="btn sec peq" target="_blank" href="' + esc(x.EventoURL) + '">Ver en Calendar</a>' : '') +
+        (wa ? '<a class="btn sec peq" target="_blank" href="' + esc(wa) + '">Recordar por WhatsApp</a>' : '') +
+        '<button class="btn ok peq" data-ent="' + esc(x.IdEntrevista) + '" data-estado="Realizada">Realizada</button><button class="btn sec peq" data-ent="' + esc(x.IdEntrevista) + '" data-estado="No asistió">No asistió</button>' +
+        '<button class="btn sec peq" data-ent="' + esc(x.IdEntrevista) + '" data-estado="Cancelada">Cancelar</button></div>' : '') + '</div>';
+  }).join('');
+}
+function bloqueCompetencias(f, p) {
+  var cmp = (f.competencias || []).filter(function (x) { return x.IdPostulacion === p.IdPostulacion; })[0];
+  var nPr = (f.pruebas || []).filter(function (x) { return x.IdPostulacion === p.IdPostulacion; }).length;
+  if (!cmp && !nPr) return '';
+  return '<div style="margin-top:10px" class="suave">🧠 ' + nPr + ' prueba(s) registrada(s)' + (cmp ? ' · Competencias: <strong>' + esc(cmp.Promedio) + '/5</strong> · <span class="chip ' +
+    (cmp.Concepto === 'Recomendado' ? 'verde' : cmp.Concepto === 'No recomendado' ? 'rojo' : 'amarillo') + '">' + esc(cmp.Concepto) + '</span>' : '') + '</div>';
+}
+
+VISTAS.nueva = function (arg) {
+  arg = arg || {};
+  var c = arg.candidato || {};
+  VISTA.innerHTML = '<h1>Registrar postulación</h1><div class="aviso info">Úsalo solo para hojas de vida que llegan por otros medios (físicas, correo, portales). Lo ideal es que el candidato llene el <a href="#" id="irLink">link público</a> y así no hay que digitar nada.</div>' +
+    '<form id="fNueva" class="tarjeta"><div class="rejilla">' +
+    '<div><label>Tipo de documento</label><select name="tipoDocumento">' + ['CC', 'CE', 'PPT', 'PA'].map(function (t) { return '<option' + (c.TipoDocumento === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
+    campo('cedula', 'Número de documento *', arg.cedula) + campo('nombres', 'Nombres *', c.Nombres) + campo('apellidos', 'Apellidos *', c.Apellidos) +
+    campo('telefono', 'Celular *', c.Telefono) + campo('correo', 'Correo', c.Correo) + campo('ciudad', 'Ciudad', c.Ciudad) +
+    '<div><label>Vacante</label><select name="vacanteId" id="nVac"><option value="">Cargando…</option></select></div>' +
+    '<div><label>Nivel de estudios</label><select name="nivelEstudios"><option value=""></option>' + opciones(CFG.nivelesEstudio, c.NivelEstudios) + '</select></div>' +
+    campo('profesion', 'Profesión u oficio', c.Profesion) + campo('experiencia', 'Años de experiencia', '', 'number') + campo('ultimaEmpresa', 'Última empresa') +
+    campo('aspiracion', 'Aspiración salarial') +
+    '<div><label>Fuente</label><select name="fuente">' + opciones(CFG.fuentes) + '</select></div>' +
+    '</div><label>Hoja de vida (opcional)</label><input type="file" id="nArch" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">' +
+    '<label class="check" style="margin-top:14px"><input type="checkbox" name="autoriza"> <span>El candidato firmó la <strong>autorización de tratamiento de datos personales</strong> (Ley 1581 de 2012).</span></label>' +
+    '<div id="nErr" class="error"></div><div class="fila-btns"><button class="btn">Guardar postulación</button></div></form>';
+  $('irLink').onclick = function (e) { e.preventDefault(); ir('link'); };
+  api('listarVacantes').then(function (vs) {
+    $('nVac').innerHTML = vs.filter(function (v) { return v.Estado === 'Abierta'; }).map(function (v) { return '<option value="' + esc(v.IdVacante) + '">' + esc(v.Cargo) + '</option>'; }).join('') +
+      '<option value="">Postulación espontánea</option>';
+  });
+  $('fNueva').onsubmit = function (e) {
+    e.preventDefault();
+    var f = e.target, d = {}, b = f.querySelector('button');
+    ['tipoDocumento', 'cedula', 'nombres', 'apellidos', 'telefono', 'correo', 'ciudad', 'vacanteId', 'nivelEstudios', 'profesion', 'experiencia', 'ultimaEmpresa', 'aspiracion', 'fuente']
+      .forEach(function (k) { d[k] = f.elements[k].value.trim(); });
+    d.autoriza = f.elements.autoriza.checked;
+    $('nErr').textContent = ''; b.disabled = true;
+    leerArchivo($('nArch')).then(function (a) { d.archivo = a; return api('registrarPostulacionManual', d); }).then(function (r) {
+      toast(r.marcas.length ? 'Guardada. Atención: ' + r.marcas.join(' · ') : 'Postulación guardada (' + r.precalificacion + ')', r.marcas.length > 0);
+      ir('ficha', r.cedula);
+    }).catch(function (er) { b.disabled = false; $('nErr').textContent = msgErr(er); });
+  };
+};
+function campo(n, l, v, t) { return '<div><label>' + l + '</label><input name="' + n + '" value="' + esc(v || '') + '"' + (t ? ' type="' + t + '" min="0" step="0.5"' : '') + '></div>'; }
+
+VISTAS.vacantes = function () {
+  cargando();
+  api('listarVacantes').then(pintar).catch(function (e) { VISTA.innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+  function pintar(vs) {
+    VISTA.innerHTML = '<h1>Vacantes</h1><p class="suave">Las vacantes <strong>abiertas</strong> aparecen en el link público. La experiencia y los estudios mínimos se usan para precalificar automáticamente a cada candidato.</p>' +
+      (esJefe() ? '<div class="fila-btns" style="margin-bottom:14px"><button class="btn" id="vNueva">+ Nueva vacante</button></div>' : '') +
+      '<div class="tarjeta tabla-scroll"><table><tr><th>Cargo</th><th>Ciudad</th><th>Requisitos mínimos</th><th>Estado</th><th></th></tr>' +
+      vs.map(function (v, i) {
+        return '<tr><td><strong>' + esc(v.Cargo) + '</strong><br><span class="suave">' + esc(v.Area) + '</span></td><td>' + esc(v.Ciudad) + '</td><td>' +
+          (v.ExperienciaMinima !== '' ? esc(v.ExperienciaMinima) + ' año(s) · ' : '') + esc(v.EstudiosMinimos || '') + '<br><span class="suave">' + esc(v.Requisitos) + '</span></td><td>' +
+          '<span class="chip ' + (v.Estado === 'Abierta' ? 'verde' : '') + '">' + esc(v.Estado) + '</span></td><td>' + (esJefe() ? '<button class="btn sec peq" data-i="' + i + '">Editar</button>' : '') + '</td></tr>';
+      }).join('') + '</table></div>';
+    if (!esJefe()) return;
+    $('vNueva').onclick = function () { editar({}); };
+    VISTA.querySelectorAll('[data-i]').forEach(function (b) { b.onclick = function () { editar(vs[b.getAttribute('data-i')]); }; });
+  }
+  function editar(v) {
+    modal(v.IdVacante ? 'Editar vacante' : 'Nueva vacante', '<div class="rejilla">' +
+      '<div><label>Cargo *</label><input id="eCargo" value="' + esc(v.Cargo) + '"></div><div><label>Área</label><input id="eArea" value="' + esc(v.Area) + '"></div>' +
+      '<div><label>Ciudad</label><input id="eCiudad" value="' + esc(v.Ciudad) + '"></div><div><label>Salario</label><input id="eSal" value="' + esc(v.Salario) + '"></div>' +
+      '<div><label>Experiencia mínima (años)</label><input id="eExp" type="number" min="0" step="0.5" value="' + esc(v.ExperienciaMinima) + '"></div>' +
+      '<div><label>Estudios mínimos</label><select id="eEst"><option value="">Sin requisito</option>' + opciones(CFG.nivelesEstudio, v.EstudiosMinimos) + '</select></div>' +
+      '<div><label>Estado</label><select id="eEstado">' + opciones(['Abierta', 'Cerrada'], v.Estado || 'Abierta') + '</select></div></div>' +
+      '<label>Requisitos (texto visible para el candidato)</label><textarea id="eReq">' + esc(v.Requisitos) + '</textarea>', 'Guardar', function (m) {
+      var q = function (s) { return m.querySelector(s).value; };
+      return api('guardarVacante', { IdVacante: v.IdVacante, Cargo: q('#eCargo'), Area: q('#eArea'), Ciudad: q('#eCiudad'), Salario: q('#eSal'),
+        ExperienciaMinima: q('#eExp'), EstudiosMinimos: q('#eEst'), Estado: q('#eEstado'), Requisitos: q('#eReq') }).then(function (l) { toast('Vacante guardada'); pintar(l); });
+    });
+  }
+};
+
+VISTAS.link = function () {
+  VISTA.innerHTML = '<h1>Link para candidatos</h1><div class="tarjeta"><p>Comparte este link en WhatsApp, redes sociales, Computrabajo o en tus avisos. Cada persona que lo llene queda registrada <strong>automáticamente</strong> en el Google Sheet, con su hoja de vida en Drive y precalificada según la vacante.</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="url" readonly value="' + esc(CFG.urlPublica) + '" style="flex:1;min-width:240px">' +
+    '<button class="btn" id="copiar">Copiar link</button><a class="btn sec" href="' + esc(CFG.urlPublica) + '" target="_blank">Abrir</a></div>' +
+    '<h3 style="margin-top:20px">Mensaje sugerido</h3><textarea id="msj" style="min-height:110px">¡Estamos contratando! 🙌\nSi quieres trabajar con nosotros, postúlate aquí y adjunta tu hoja de vida (toma 5 minutos):\n' + esc(CFG.urlPublica) + '</textarea>' +
+    '<div class="fila-btns"><button class="btn sec" id="copiarMsj">Copiar mensaje</button></div></div>';
+  var copiar = function (el, t) { el.select(); try { navigator.clipboard.writeText(el.value).then(function () { toast(t); }, function () { document.execCommand('copy'); toast(t); }); } catch (e) { document.execCommand('copy'); toast(t); } };
+  $('copiar').onclick = function () { copiar($('url'), 'Link copiado'); };
+  $('copiarMsj').onclick = function () { copiar($('msj'), 'Mensaje copiado'); };
+};
+
+VISTAS.cuenta = function (arg) {
+  VISTA.innerHTML = '<h1>Mi cuenta</h1>' + (arg && arg.obligatorio ? '<div class="aviso amarillo">Es tu primer ingreso: cambia la clave temporal para continuar.</div>' : '') +
+    '<form id="fClave" class="tarjeta" style="max-width:420px"><p><strong>' + esc(SESION.nombre) + '</strong><br><span class="suave">' + esc(SESION.usuario) + ' · ' + (esJefe() ? 'Jefe de RR.HH.' : 'Asistente de RR.HH.') + '</span></p>' +
+    '<label>Clave actual</label><input type="password" id="cAct" autocomplete="current-password"><label>Nueva clave (mínimo 8 caracteres)</label><input type="password" id="cNue" autocomplete="new-password">' +
+    '<label>Repite la nueva clave</label><input type="password" id="cRep" autocomplete="new-password"><div id="cErr" class="error"></div><div class="fila-btns"><button class="btn">Cambiar clave</button></div></form>' +
+    '<form id="fCorreo" class="tarjeta" style="max-width:420px"><h3>Correo para Google Calendar</h3><p class="suave">Las entrevistas que agendes llegarán a este correo como invitación, con recordatorios.</p>' +
+    '<input type="email" id="cCorreo" placeholder="tu.correo@gmail.com"><div class="fila-btns"><button class="btn sec">Guardar correo</button></div></form>';
+  api('miPerfil').then(function (p) { if (!$('cCorreo').value) $('cCorreo').value = p.correo; });
+  $('fCorreo').onsubmit = function (e) { e.preventDefault(); api('guardarMiCorreo', $('cCorreo').value).then(function () { toast('Correo guardado'); }).catch(function (er) { toast(msgErr(er), true); }); };
+  $('fClave').onsubmit = function (e) {
+    e.preventDefault();
+    if ($('cNue').value !== $('cRep').value) { $('cErr').textContent = 'Las claves no coinciden.'; return; }
+    api('cambiarClave', $('cAct').value, $('cNue').value).then(function () { toast('Clave actualizada'); ir('inicio'); }).catch(function (er) { $('cErr').textContent = msgErr(er); });
+  };
+};
+
+VISTAS.configuracion = function () {
+  if (!esJefe()) return ir('inicio');
+  var a = CFG.ajustes, m = CFG.modulos;
+  var MODS = [['linkPublico', 'Link público para candidatos', 'Formulario que llena el candidato; alimenta el Sheet automáticamente.'],
+    ['precalificacion', 'Precalificación automática', 'Compara experiencia y estudios con los requisitos mínimos de la vacante.'],
+    ['entrevistas', 'Entrevistas y Google Calendar', 'Agendar entrevistas con recordatorios.'],
+    ['pruebas', 'Pruebas psicotécnicas y competencias', '16PF, Raven, Gordon, Wartegg, personalizadas y cuadro de habilidades.'],
+    ['alertas', 'Alertas de "No volver a contactar"', 'Marcas visibles al verificar la cédula.'],
+    ['liquidaciones', 'Liquidaciones pagadas y por pagar', 'Control de pagos de liquidaciones, primas, cesantías y vacaciones con alertas de vencimiento.'],
+    ['desempeno', 'Gestión de desempeño (en preparación)', 'Se construirá cuando definas el proceso.'],
+    ['nomina', 'Nómina (en preparación)', 'Se construirá cuando definas las reglas de liquidación.']];
+  var area = function (id, l, ayuda, lista) { return '<div><label for="' + id + '">' + l + '</label><textarea id="' + id + '" style="min-height:130px">' + esc((lista || []).join('\n')) + '</textarea><div class="suave">' + ayuda + '</div></div>'; };
+  VISTA.innerHTML = '<h1>Configuración</h1><p class="suave">Activa o desactiva módulos y edita las listas según la necesidad de la empresa. Los cambios aplican de inmediato para todos los usuarios.</p>' +
+    '<div class="tarjeta"><h2>Módulos</h2>' + MODS.map(function (x) {
+      return '<label class="check" style="margin:10px 0"><input type="checkbox" data-mod-cfg="' + x[0] + '"' + (m[x[0]] !== false ? ' checked' : '') + '> <span><strong>' + esc(x[1]) + '</strong><br><span class="suave">' + esc(x[2]) + '</span></span></label>';
+    }).join('') + '</div>' +
+    '<div class="tarjeta"><h2>General</h2><div class="rejilla"><div><label>Nombre de la empresa</label><input id="cfEmp" value="' + esc(a.nombreEmpresa) + '"></div></div>' +
+    '<label class="check" style="margin-top:12px"><input type="checkbox" id="cfMail"' + (a.enviarCorreoConfirmacion ? ' checked' : '') + '> <span>Enviar correo automático de confirmación al candidato cuando se postula por el link</span></label>' +
+    '<label>Mensaje de recordatorio por WhatsApp</label><textarea id="cfWa">' + esc(a.mensajeWhatsApp) + '</textarea><div class="suave">Puedes usar {nombre}, {cargo}, {fecha} y {lugar}.</div></div>' +
+    '<div class="tarjeta"><h2>Listas editables</h2><p class="suave">Una opción por línea.</p><div class="rejilla">' +
+    area('cfEtapas', 'Etapas intermedias del proceso', 'Fijas: ' + CFG.etapasFijas.join(', ') + '. Aquí agregas las del medio (ej.: Examen médico, Visita domiciliaria).', a.etapasIntermedias) +
+    area('cfCat', 'Categorías de rechazo', 'Solo motivos objetivos. La app bloquea categorías discriminatorias.', a.categoriasRechazo) +
+    area('cfEst', 'Niveles de estudio (de menor a mayor)', 'El orden se usa en la precalificación.', a.nivelesEstudio) +
+    area('cfFue', 'Fuentes de reclutamiento', 'Aparecen al registrar una postulación manual.', a.fuentes) +
+    area('cfModal', 'Modalidades de entrevista', '', a.modalidadesEntrevista) +
+    area('cfAreas', 'Áreas adicionales del cuadro de competencias', 'Se suman a las 9 áreas base (ej.: Servicio al cliente, Manejo de Excel).', a.areasCompetenciaExtra) +
+    area('cfTiposLiq', 'Tipos de liquidación / pago', '', a.tiposLiquidacion) +
+    area('cfMedios', 'Medios de pago', '', a.mediosPago) +
+    '</div></div><div id="cfErr" class="error"></div><div class="fila-btns"><button class="btn" id="cfGuardar">Guardar configuración</button></div>';
+  $('cfGuardar').onclick = function () {
+    var b = this, mods = {};
+    VISTA.querySelectorAll('[data-mod-cfg]').forEach(function (i) { mods[i.getAttribute('data-mod-cfg')] = i.checked; });
+    b.disabled = true; $('cfErr').textContent = '';
+    api('guardarConfiguracion', { modulos: mods, nombreEmpresa: $('cfEmp').value, enviarCorreoConfirmacion: $('cfMail').checked, mensajeWhatsApp: $('cfWa').value,
+      etapasIntermedias: $('cfEtapas').value, categoriasRechazo: $('cfCat').value, nivelesEstudio: $('cfEst').value, fuentes: $('cfFue').value,
+      modalidadesEntrevista: $('cfModal').value, areasCompetenciaExtra: $('cfAreas').value, tiposLiquidacion: $('cfTiposLiq').value, mediosPago: $('cfMedios').value })
+      .then(function (c) { CFG = c; guardarLocal(); aplicarModulos(); toast('Configuración guardada'); VISTAS.configuracion(); })
+      .catch(function (e) { b.disabled = false; $('cfErr').textContent = msgErr(e); });
+  };
+};
+
+function pesos(n) { return '$' + Math.round(Number(n) || 0).toLocaleString('es-CO'); }
+
+/* Fechas límite legales sugeridas (Colombia) según el tipo de pago. */
+function fechaLimiteSugerida(tipo, fechaRetiro) {
+  var hoy = new Date(), y = hoy.getFullYear(), m = hoy.getMonth() + 1;
+  var f = function (yy, mm, dd) { return yy + '-' + ('0' + mm).slice(-2) + '-' + ('0' + dd).slice(-2); };
+  if (/definitiva/i.test(tipo)) return fechaRetiro || f(y, m, hoy.getDate());          // se paga a la terminación del contrato
+  if (/prima/i.test(tipo)) return m <= 6 ? f(y, 6, 30) : f(y, 12, 20);                 // 30 de junio y 20 de diciembre
+  if (/intereses/i.test(tipo)) return m === 1 ? f(y, 1, 31) : f(y + 1, 1, 31);         // 31 de enero
+  if (/cesant/i.test(tipo)) return m <= 2 ? f(y, 2, 14) : f(y + 1, 2, 14);             // consignación al fondo: 14 de febrero
+  return '';
+}
+
+VISTAS.liquidaciones = function () {
+  VISTA.innerHTML = '<h1>Liquidaciones</h1><p class="suave">Control de liquidaciones y pagos laborales: qué está pagado, qué falta y qué está vencido.</p>' +
+    '<div class="kpis" id="lqKpis"></div><div class="tarjeta"><div class="rejilla">' +
+    '<div><label>Buscar</label><input id="lqTexto" placeholder="Nombre, cédula o cargo"></div>' +
+    '<div><label>Estado</label><select id="lqEstado"><option value="pendientes">Pendientes (por pagar y vencidas)</option><option value="Vencida">Vencidas</option><option value="Por pagar">Por pagar</option><option value="Pago parcial">Pago parcial</option><option value="Pagada">Pagadas</option><option value="">Todas</option></select></div>' +
+    '<div><label>Tipo</label><select id="lqTipo"><option value="">Todos</option>' + opciones(CFG.tiposLiquidacion || []) + '</select></div>' +
+    '</div><div class="fila-btns"><button class="btn" id="lqNueva">+ Registrar liquidación</button></div></div><div id="lqLista" class="tarjeta suave">Cargando…</div>';
+  var cargar = function () {
+    api('listarLiquidaciones', { texto: $('lqTexto').value, estado: $('lqEstado').value, tipo: $('lqTipo').value }).then(function (d) {
+      var r = d.resumen, t = function (n, l, c) { return '<div class="kpi ' + (c || '') + '"><div class="num">' + n + '</div><div class="lbl">' + l + '</div></div>'; };
+      $('lqKpis').innerHTML = t(pesos(r.porPagar), r.cantidadPorPagar + ' por pagar') + t(r.vencidas, 'Vencidas · ' + pesos(r.valorVencido), r.vencidas ? 'alerta' : '') +
+        t(r.proximas7, 'Vencen en los próximos 7 días') + t(pesos(r.pagadoMes), 'Pagado este mes', 'ok');
+      var el = $('lqLista'); el.className = 'tarjeta';
+      el.innerHTML = !d.lista.length ? '<p class="suave">No hay liquidaciones con este filtro.</p>' : '<div class="tabla-scroll"><table><tr><th>Trabajador</th><th>Tipo</th><th>Valor</th><th>Saldo</th><th>Fecha límite</th><th>Estado</th><th></th></tr>' +
+        d.lista.map(function (l, i) {
+          var chip = { Pagada: 'verde', Vencida: 'rojo', 'Pago parcial': 'amarillo', 'Por pagar': 'azul' }[l.estadoCalc];
+          return '<tr><td><strong>' + esc(l.Nombre) + '</strong><br><span class="suave">' + esc(l.Cedula) + ' · ' + esc(l.Cargo) + '</span></td><td>' + esc(l.Tipo) + (l.Periodo ? '<br><span class="suave">' + esc(l.Periodo) + '</span>' : '') +
+            '</td><td>' + pesos(l.Valor) + '</td><td><strong>' + pesos(l.saldo) + '</strong></td><td>' + esc(String(l.FechaLimitePago).slice(0, 10)) +
+            (l.diasMora ? '<br><span class="chip rojo">' + l.diasMora + ' día(s) de mora</span>' + (l.moraEstimada ? '<br><span class="suave">Indemnización estimada art. 65 CST: ' + pesos(l.moraEstimada) + '</span>' : '') : '') +
+            '</td><td><span class="chip ' + chip + '">' + esc(l.estadoCalc) + '</span>' + (l.FechaPago ? '<br><span class="suave">Pago: ' + esc(String(l.FechaPago).slice(0, 10)) + '</span>' : '') + '</td><td style="white-space:nowrap">' +
+            (l.estadoCalc !== 'Pagada' ? '<button class="btn ok peq" data-pagar="' + i + '">Registrar pago</button> ' : '') +
+            '<button class="btn sec peq" data-ver="' + i + '">Detalle</button></td></tr>';
+        }).join('') + '</table></div>';
+      el.querySelectorAll('[data-pagar]').forEach(function (b) { b.onclick = function () { pagar(d.lista[b.getAttribute('data-pagar')]); }; });
+      el.querySelectorAll('[data-ver]').forEach(function (b) { b.onclick = function () { detalle(d.lista[b.getAttribute('data-ver')]); }; });
+    }).catch(function (e) { $('lqLista').innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+  };
+  var tm; $('lqTexto').oninput = function () { clearTimeout(tm); tm = setTimeout(cargar, 350); };
+  $('lqEstado').onchange = cargar; $('lqTipo').onchange = cargar;
+  $('lqNueva').onclick = function () { editar({}); };
+  cargar();
+
+  function editar(l) {
+    var cmp = function (id, lab, v, tipo) { return '<div><label>' + lab + '</label><input id="' + id + '" value="' + esc(v || '') + '"' + (tipo ? ' type="' + tipo + '"' : '') + '></div>'; };
+    var m = modal(l.IdLiquidacion ? 'Editar liquidación' : 'Registrar liquidación', '<div class="rejilla">' +
+      cmp('lqCed', 'Documento *', l.Cedula) + cmp('lqNom', 'Nombre del trabajador *', l.Nombre) + cmp('lqCar', 'Cargo', l.Cargo) +
+      '<div><label>Tipo *</label><select id="lqTip">' + opciones(CFG.tiposLiquidacion || [], l.Tipo) + '</select></div>' +
+      cmp('lqPer', 'Periodo (ej.: 2026-I, año 2026)', l.Periodo) + cmp('lqIng', 'Fecha de ingreso', String(l.FechaIngreso || '').slice(0, 10), 'date') +
+      cmp('lqRet', 'Fecha de retiro', String(l.FechaRetiro || '').slice(0, 10), 'date') + cmp('lqMot', 'Motivo de retiro', l.MotivoRetiro) +
+      cmp('lqSal', 'Salario mensual base', l.SalarioBase) + cmp('lqVal', 'Valor a pagar *', l.Valor) + cmp('lqLim', 'Fecha límite de pago *', String(l.FechaLimitePago || '').slice(0, 10), 'date') +
+      '</div><p class="suave" id="lqSug"></p><label>Observaciones</label><textarea id="lqObs">' + esc(l.IdLiquidacion ? '' : (l.Observaciones || '')) + '</textarea>', 'Guardar', function (mm) {
+      var q = function (s) { return mm.querySelector(s).value; };
+      return api('guardarLiquidacion', { IdLiquidacion: l.IdLiquidacion, Cedula: q('#lqCed'), Nombre: q('#lqNom'), Cargo: q('#lqCar'), Tipo: q('#lqTip'), Periodo: q('#lqPer'),
+        FechaIngreso: q('#lqIng'), FechaRetiro: q('#lqRet'), MotivoRetiro: q('#lqMot'), SalarioBase: q('#lqSal'), Valor: q('#lqVal'), FechaLimitePago: q('#lqLim'),
+        Observaciones: l.IdLiquidacion ? l.Observaciones + (q('#lqObs') ? '\n' + q('#lqObs') : '') : q('#lqObs') }).then(function () { toast('Liquidación guardada'); cargar(); });
+    });
+    var sugerir = function () {
+      var f = fechaLimiteSugerida(m.querySelector('#lqTip').value, m.querySelector('#lqRet').value);
+      m.querySelector('#lqSug').textContent = f ? 'Fecha límite legal sugerida: ' + f + (/definitiva/i.test(m.querySelector('#lqTip').value) ? ' (se paga al terminar el contrato; el retardo genera indemnización moratoria, art. 65 CST).' : '.') : '';
+      if (f && !l.IdLiquidacion) m.querySelector('#lqLim').value = f;
+    };
+    m.querySelector('#lqTip').onchange = sugerir; m.querySelector('#lqRet').onchange = sugerir; sugerir();
+  }
+  function pagar(l) {
+    modal('Registrar pago · ' + l.Nombre, '<p>' + esc(l.Tipo) + ' · Saldo pendiente: <strong>' + pesos(l.saldo) + '</strong></p><div class="rejilla">' +
+      '<div><label>Valor pagado</label><input id="pgVal" value="' + Math.round(l.saldo) + '"></div><div><label>Fecha de pago</label><input type="date" id="pgFec" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
+      '<div><label>Medio de pago</label><select id="pgMed">' + opciones(CFG.mediosPago || []) + '</select></div></div>' +
+      '<label>Soporte del pago (comprobante, firma del trabajador)</label><input type="file" id="pgArch" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"><label>Nota</label><input id="pgNota">', 'Registrar pago', function (m) {
+      return leerArchivo(m.querySelector('#pgArch')).then(function (a) {
+        return api('registrarPagoLiquidacion', l.IdLiquidacion, { valor: m.querySelector('#pgVal').value, fecha: m.querySelector('#pgFec').value, medio: m.querySelector('#pgMed').value, nota: m.querySelector('#pgNota').value, archivo: a });
+      }).then(function () { toast('Pago registrado'); cargar(); });
+    }, 'ok');
+  }
+  function detalle(l) {
+    var f = modal('Liquidación · ' + l.Nombre, '<div class="datos">' + [['Documento', l.Cedula], ['Cargo', l.Cargo], ['Tipo', l.Tipo], ['Periodo', l.Periodo], ['Ingreso', String(l.FechaIngreso).slice(0, 10)],
+      ['Retiro', String(l.FechaRetiro).slice(0, 10)], ['Motivo de retiro', l.MotivoRetiro], ['Salario base', l.SalarioBase ? pesos(l.SalarioBase) : ''], ['Valor', pesos(l.Valor)], ['Pagado', pesos(l.ValorPagado)],
+      ['Saldo', pesos(l.saldo)], ['Fecha límite', String(l.FechaLimitePago).slice(0, 10)], ['Estado', l.estadoCalc], ['Medio de pago', l.MedioPago], ['Registró', l.RegistradoPor]]
+      .map(function (x) { return '<div><b>' + x[0] + '</b>' + esc(x[1] || '—') + '</div>'; }).join('') + '</div>' +
+      (l.SoporteURL ? '<h3 style="margin-top:12px">Soportes</h3>' + String(l.SoporteURL).split('\n').map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank">Soporte ' + (i + 1) + '</a>'; }).join(' · ') : '') +
+      (l.Observaciones ? '<div class="notas">' + esc(l.Observaciones) + '</div>' : ''), (l.estadoCalc !== 'Pagada' || esJefe()) ? 'Editar' : 'Cerrar', function () {
+      if (l.estadoCalc !== 'Pagada' || esJefe()) setTimeout(function () { editar(l); }, 0);
+    });
+    return f;
+  }
+};
+
+function vistaEnPreparacion(titulo, texto) {
+  VISTA.innerHTML = '<h1>' + esc(titulo) + '</h1><div class="tarjeta"><div class="aviso info"><strong>Módulo en preparación.</strong> ' + esc(texto) + '</div>' +
+    '<p class="suave">La estructura de la plataforma ya lo tiene previsto: se activa desde Configuración y usa los mismos candidatos, usuarios y Google Sheet.</p></div>';
+}
+VISTAS.desempeno = function () { vistaEnPreparacion('Gestión de desempeño', 'Cuando definas el proceso (evaluaciones periódicas, objetivos, periodo de prueba), se construye aquí.'); };
+VISTAS.nomina = function () { vistaEnPreparacion('Nómina', 'Cuando definas salarios, auxilios, horas extra, deducciones y periodicidad, la liquidación se construye aquí.'); };
+
+// ─── Arranque ───
+(function () {
+  try {
+    var g = JSON.parse(sessionStorage.getItem('rrhh') || 'null');
+    if (g && g.token) { TOKEN = g.token; SESION = g.sesion; CFG = g.config; entrar(false); return; }
+  } catch (e) {}
+  $('login').classList.remove('oculto');
+})();
+</script>
+<?!= include('Evaluacion'); ?>
+</body>
+</html>
