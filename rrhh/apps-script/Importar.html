@@ -1,0 +1,269 @@
+<script>
+/* ═══════════ Importación masiva de candidatos antiguos (Excel, CSV o pegar desde Excel) ═══════════ */
+var CAMPOS_IMPORT = [
+  ['cedula', 'Número de documento *', ['cedula', 'documento', 'numero de documento', 'no documento', 'nro documento', 'identificacion', 'cc', 'id', 'num documento', 'cedula de ciudadania']],
+  ['tipoDocumento', 'Tipo de documento', ['tipo documento', 'tipo de documento', 'tipo doc', 'tipo id']],
+  ['nombreCompleto', 'Nombre completo', ['nombre completo', 'nombres y apellidos', 'candidato', 'aspirante', 'nombre y apellido', 'nombre del candidato']],
+  ['nombres', 'Nombres', ['nombres', 'nombre', 'primer nombre']],
+  ['apellidos', 'Apellidos', ['apellidos', 'apellido', 'primer apellido']],
+  ['telefono', 'Celular / teléfono', ['celular', 'telefono', 'movil', 'tel', 'contacto', 'numero celular', 'whatsapp', 'telefono celular']],
+  ['correo', 'Correo', ['correo', 'email', 'e-mail', 'mail', 'correo electronico']],
+  ['ciudad', 'Ciudad', ['ciudad', 'municipio', 'ciudad de residencia']],
+  ['direccion', 'Dirección / barrio', ['direccion', 'barrio', 'domicilio']],
+  ['fechaNacimiento', 'Fecha de nacimiento', ['fecha de nacimiento', 'fecha nacimiento', 'nacimiento']],
+  ['nivelEstudios', 'Nivel de estudios', ['nivel de estudios', 'estudios', 'nivel educativo', 'escolaridad', 'formacion', 'nivel academico']],
+  ['profesion', 'Profesión u oficio', ['profesion', 'oficio', 'titulo', 'ocupacion']],
+  ['fecha', 'Fecha de la postulación', ['fecha', 'fecha postulacion', 'fecha de postulacion', 'fecha proceso', 'fecha entrevista', 'fecha de ingreso al proceso', 'fecha recepcion']],
+  ['vacante', 'Cargo / vacante', ['cargo', 'vacante', 'cargo aspirado', 'cargo al que aspira', 'perfil', 'puesto']],
+  ['fuente', 'Fuente', ['fuente', 'medio', 'canal', 'como se entero']],
+  ['experiencia', 'Años de experiencia', ['experiencia', 'anos de experiencia', 'anos experiencia', 'tiempo de experiencia']],
+  ['ultimaEmpresa', 'Última empresa', ['ultima empresa', 'empresa anterior', 'empresa']],
+  ['aspiracion', 'Aspiración salarial', ['aspiracion salarial', 'aspiracion', 'salario', 'pretension salarial']],
+  ['resultado', 'Resultado / estado del proceso', ['resultado', 'estado', 'concepto', 'decision', 'etapa', 'estado del proceso', 'resultado proceso']],
+  ['motivo', 'Motivo del rechazo / observación', ['motivo', 'motivo rechazo', 'motivo de rechazo', 'causa', 'razon', 'observacion', 'observaciones']],
+  ['noContactar', '¿No volver a contactar? (SI/NO)', ['no volver a contactar', 'no contactar', 'vetado', 'lista negra', 'bloqueado', 'no contratar', 'no apto definitivo']],
+  ['hojaVida', 'Enlace a hoja de vida', ['hoja de vida', 'cv', 'link hv', 'enlace hv', 'url hoja de vida']],
+  ['notas', 'Notas', ['notas', 'comentarios', 'comentario']]
+];
+var IMP = null; // { encabezados, filas, mapeo, archivo }
+
+function normTxt(t) { return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+function cargarSheetJS() {
+  return new Promise(function (ok, mal) {
+    if (window.XLSX) return ok();
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = function () { ok(); };
+    s.onerror = function () { mal(new Error('No se pudo cargar el lector de Excel. Revisa tu conexión, o guarda el archivo como CSV y súbelo de nuevo.')); };
+    document.head.appendChild(s);
+  });
+}
+
+function parsearDelimitado(texto) {
+  texto = texto.replace(/^﻿/, '');
+  var primera = texto.split(/\r?\n/)[0] || '';
+  var cuenta = function (c) { return primera.split(c).length - 1; };
+  var sep = cuenta('\t') > 0 ? '\t' : (cuenta(';') >= cuenta(',') ? ';' : ',');
+  var filas = [], fila = [], campo = '', comillas = false;
+  for (var i = 0; i < texto.length; i++) {
+    var ch = texto[i];
+    if (comillas) {
+      if (ch === '"') { if (texto[i + 1] === '"') { campo += '"'; i++; } else comillas = false; } else campo += ch;
+    } else if (ch === '"') comillas = true;
+    else if (ch === sep) { fila.push(campo); campo = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && texto[i + 1] === '\n') i++; fila.push(campo); filas.push(fila); fila = []; campo = ''; }
+    else campo += ch;
+  }
+  if (campo || fila.length) { fila.push(campo); filas.push(fila); }
+  return filas;
+}
+
+function valorCelda(v) {
+  if (v instanceof Date) return v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
+  return v == null ? '' : String(v).trim();
+}
+
+/** Busca la fila de encabezados (la primera con al menos 2 celdas de texto reconocibles) y arma la tabla. */
+function prepararTabla(matriz, nombreArchivo) {
+  // Se conserva el número de fila real del archivo para que los errores coincidan con Excel.
+  matriz = matriz.map(function (f, i) { var r = f.map(valorCelda); r._n = i + 1; return r; }).filter(function (f) { return f.some(function (x) { return x !== ''; }); });
+  if (matriz.length < 2) throw new Error('El archivo no tiene datos suficientes (se necesita una fila de encabezados y al menos una fila de datos).');
+  var idxEnc = 0, mejor = -1;
+  for (var i = 0; i < Math.min(10, matriz.length); i++) {
+    var puntaje = matriz[i].filter(function (c) { return CAMPOS_IMPORT.some(function (k) { return k[2].indexOf(normTxt(c)) >= 0; }); }).length;
+    if (puntaje > mejor) { mejor = puntaje; idxEnc = i; }
+  }
+  var enc = matriz[idxEnc].map(function (c, j) { return c || 'Columna ' + (j + 1); });
+  var filas = matriz.slice(idxEnc + 1).map(function (f) { return { n: f._n, v: f }; });
+  // Mapeo automático por sinónimos
+  var mapeo = enc.map(function () { return ''; }), usados = {};
+  CAMPOS_IMPORT.forEach(function (campo) {
+    for (var s = 0; s < campo[2].length; s++) {
+      var j = enc.findIndex(function (e, jj) { return mapeo[jj] === '' && normTxt(e) === campo[2][s]; });
+      if (j >= 0 && !usados[campo[0]]) { mapeo[j] = campo[0]; usados[campo[0]] = true; break; }
+    }
+  });
+  // Columnas con datos sensibles nunca se asignan automáticamente (no se usan en selección).
+  var sensible = /civil|religi|sexo|genero|raza|etnia|orientacion|hijos|embaraz|discapac|politic/;
+  CAMPOS_IMPORT.forEach(function (campo) { // coincidencia parcial ("Número de cédula del aspirante")
+    if (usados[campo[0]]) return;
+    var j = enc.findIndex(function (e, jj) { return mapeo[jj] === '' && !sensible.test(normTxt(e)) && campo[2].some(function (s) { return s.length > 3 && normTxt(e).indexOf(s) >= 0; }); });
+    if (j >= 0) { mapeo[j] = campo[0]; usados[campo[0]] = true; }
+  });
+  // Una sola columna "Nombre" sin columna de apellidos suele traer el nombre completo.
+  if (usados.nombres && !usados.apellidos && !usados.nombreCompleto) mapeo[mapeo.indexOf('nombres')] = 'nombreCompleto';
+  IMP = { encabezados: enc, filas: filas, mapeo: mapeo, archivo: nombreArchivo };
+}
+
+function filaANormalizada(f) {
+  var o = { _fila: f.n };
+  IMP.mapeo.forEach(function (campo, j) { if (campo && f.v[j] !== undefined && f.v[j] !== '') o[campo] = o[campo] ? o[campo] + ' ' + f.v[j] : f.v[j]; });
+  return o;
+}
+
+VISTAS.importar = function () {
+  VISTA.innerHTML = '<h1>Importar candidatos antiguos</h1>' +
+    '<div class="tarjeta"><p>Sube el Excel o CSV que RR.HH. ya tiene: la app reconoce las columnas, te muestra una vista previa y carga todo de una vez. ' +
+    'Cada fila se convierte en un candidato con su postulación en el historial, incluidos el resultado y el motivo de rechazo. <strong>Nunca se borran ni sobrescriben datos que ya existan.</strong></p>' +
+    '<div class="rejilla"><div><label>1. Archivo (.xlsx, .xls o .csv)</label><input type="file" id="impArch" accept=".xlsx,.xls,.csv,.txt"></div>' +
+    '<div><label>…o pega aquí las celdas copiadas de Excel (con encabezados)</label><textarea id="impPegar" style="min-height:44px" placeholder="Copia en Excel y pega aquí"></textarea></div></div>' +
+    '<details style="margin-top:10px"><summary class="suave" style="cursor:pointer">¿Qué columnas puede tener el archivo?</summary><p class="suave">No necesitas un formato especial; estos son los datos que la app reconoce (con nombres parecidos):</p><div class="suave">' +
+    CAMPOS_IMPORT.map(function (c) { return '<span class="chip" style="margin:2px">' + esc(c[1]) + '</span>'; }).join('') +
+    '</div><p class="suave">Solo son obligatorios el <strong>documento</strong> y el <strong>nombre</strong>. El resultado se interpreta solo: "rechazado", "no apto", "contratado", "desistió"…</p>' +
+    '<div class="fila-btns"><button class="btn sec peq" id="impPlantilla">Descargar plantilla CSV</button></div></details>' +
+    '<div id="impErr" class="error"></div></div><div id="impPaso2"></div><div id="impHist"></div>';
+
+  $('impPlantilla').onclick = function () {
+    var enc = ['Documento', 'Nombres', 'Apellidos', 'Celular', 'Correo', 'Ciudad', 'Nivel de estudios', 'Cargo', 'Fecha', 'Resultado', 'Motivo', 'No volver a contactar'];
+    var ej = ['1020304050', 'Ana María', 'Pérez Gómez', '3001234567', 'ana@correo.com', 'Bogotá', 'Tecnólogo', 'Auxiliar administrativo', '15/03/2024', 'Rechazado', 'Referencias laborales negativas', 'NO'];
+    var a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('﻿' + enc.join(';') + '\n' + ej.join(';') + '\n');
+    a.download = 'plantilla_candidatos.csv'; document.body.appendChild(a); a.click(); a.remove();
+  };
+  $('impArch').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    $('impErr').textContent = ''; $('impPaso2').innerHTML = '<div class="tarjeta suave">Leyendo archivo…</div>';
+    var ext = f.name.split('.').pop().toLowerCase();
+    if (ext === 'csv' || ext === 'txt') {
+      var r = new FileReader();
+      r.onload = function () {
+        var txt = r.result;
+        if (txt.indexOf('�') >= 0) { var r2 = new FileReader(); r2.onload = function () { listo(parsearDelimitado(r2.result)); }; r2.readAsText(f, 'windows-1252'); return; }
+        listo(parsearDelimitado(txt));
+      };
+      r.readAsText(f, 'utf-8');
+    } else {
+      cargarSheetJS().then(function () {
+        var r = new FileReader();
+        r.onload = function () {
+          try {
+            var wb = XLSX.read(new Uint8Array(r.result), { type: 'array', cellDates: true });
+            var hojasLibro = wb.SheetNames;
+            var leer = function (nom) { return XLSX.utils.sheet_to_json(wb.Sheets[nom], { header: 1, raw: true, defval: '' }); };
+            if (hojasLibro.length > 1) {
+              $('impPaso2').innerHTML = '<div class="tarjeta"><label>El libro tiene varias hojas. ¿Cuál importar?</label><select id="impHoja">' + opciones(hojasLibro) + '</select><div class="fila-btns"><button class="btn" id="impHojaOk">Continuar</button></div></div>';
+              $('impHojaOk').onclick = function () { listo(leer($('impHoja').value), f.name + ' · ' + $('impHoja').value); };
+            } else listo(leer(hojasLibro[0]));
+          } catch (e) { error(e); }
+        };
+        r.readAsArrayBuffer(f);
+      }).catch(error);
+    }
+    function listo(m, nombre) { try { prepararTabla(m, nombre || f.name); pintarMapeo(); } catch (e) { error(e); } }
+  };
+  $('impPegar').onpaste = function () {
+    setTimeout(function () { try { $('impErr').textContent = ''; prepararTabla(parsearDelimitado($('impPegar').value), 'Datos pegados'); pintarMapeo(); } catch (e) { error(e); } }, 50);
+  };
+  function error(e) { $('impPaso2').innerHTML = ''; $('impErr').textContent = msgErr(e); }
+  pintarHistorial();
+};
+
+function pintarMapeo() {
+  var opc = '<option value="">— No importar —</option>' + CAMPOS_IMPORT.map(function (c) { return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>'; }).join('');
+  var muestra = IMP.filas.slice(0, 3);
+  $('impPaso2').innerHTML = '<div class="tarjeta"><h2>2. Revisa las columnas</h2><p class="suave">' + esc(IMP.archivo) + ' · <strong>' + IMP.filas.length + '</strong> filas de datos. La app asignó las columnas automáticamente; corrige las que no correspondan.</p>' +
+    '<div class="tabla-scroll"><table><tr><th>Columna del archivo</th><th>Ejemplos</th><th>Se guarda como</th></tr>' +
+    IMP.encabezados.map(function (e, j) {
+      return '<tr><td><strong>' + esc(e) + '</strong></td><td class="suave">' + muestra.map(function (f) { return esc(f.v[j] || ''); }).filter(String).join(' · ') + '</td>' +
+        '<td><select data-map="' + j + '">' + opc + '</select></td></tr>';
+    }).join('') + '</table></div>' +
+    '<h2 style="margin-top:18px">3. Opciones</h2><div class="rejilla">' +
+    '<div><label>Si una fila no trae resultado, guardarla como</label><select id="impEtapa">' + opciones(['Histórico'].concat(CFG.etapas.filter(function (e) { return e !== 'Histórico'; })), 'Histórico') + '</select>' +
+    '<div class="suave">"Histórico" = proceso antiguo cerrado, sin resultado registrado.</div></div>' +
+    '<div><label>Si una fila no trae fecha, usar</label><input type="date" id="impFecha" value="' + new Date().toISOString().slice(0, 10) + '"></div></div>' +
+    '<div class="fila-btns"><button class="btn" id="impPrev">Ver vista previa</button></div></div><div id="impPaso3"></div>';
+  VISTA.querySelectorAll('[data-map]').forEach(function (s) {
+    s.value = IMP.mapeo[s.getAttribute('data-map')] || '';
+    s.onchange = function () { IMP.mapeo[s.getAttribute('data-map')] = s.value; $('impPaso3').innerHTML = ''; };
+  });
+  $('impPrev').onclick = vistaPrevia;
+}
+
+function vistaPrevia() {
+  var tiene = function (c) { return IMP.mapeo.indexOf(c) >= 0; };
+  if (!tiene('cedula')) { toast('Asigna la columna del número de documento.', true); return; }
+  if (!tiene('nombres') && !tiene('nombreCompleto')) { toast('Asigna la columna del nombre (o nombre completo).', true); return; }
+  var norm = IMP.filas.map(filaANormalizada);
+  var validas = [], invalidas = [], vistas = {}, repetidas = 0;
+  norm.forEach(function (f) {
+    var ced = String(f.cedula || '').toUpperCase().replace(/[\s.\-,]/g, '').replace(/[^0-9A-Z]/g, '');
+    if (!ced || ced.length < 4) invalidas.push({ fila: f._fila, error: 'Sin documento válido' });
+    else if (!f.nombres && !f.nombreCompleto) invalidas.push({ fila: f._fila, error: 'Sin nombre' });
+    else if (f.motivo && (CFG.terminosProhibidos || []).some(function (t) { return String(f.motivo).toLowerCase().indexOf(t) >= 0; }))
+      invalidas.push({ fila: f._fila, error: 'El motivo incluye un criterio sensible o discriminatorio ("' + f.motivo + '"): corrígelo en el archivo' });
+    else { if (vistas[ced]) repetidas++; vistas[ced] = true; validas.push(f); }
+  });
+  $('impPaso3').innerHTML = '<div class="tarjeta suave">Comparando con la base de datos…</div>';
+  api('cedulasExistentes', Object.keys(vistas)).then(function (existen) {
+    var ex = {}; existen.forEach(function (c) { ex[c] = true; });
+    var cols = ['cedula', 'nombres', 'apellidos', 'nombreCompleto', 'telefono', 'vacante', 'fecha', 'resultado', 'motivo'].filter(tiene);
+    var et = function (c) { return CAMPOS_IMPORT.filter(function (x) { return x[0] === c; })[0][1].replace(' *', ''); };
+    $('impPaso3').innerHTML = '<div class="tarjeta"><h2>4. Vista previa</h2><div class="kpis">' +
+      '<div class="kpi ok"><div class="num">' + validas.length + '</div><div class="lbl">Filas listas para importar</div></div>' +
+      '<div class="kpi"><div class="num">' + (Object.keys(vistas).length - existen.length) + '</div><div class="lbl">Candidatos nuevos</div></div>' +
+      '<div class="kpi"><div class="num">' + existen.length + '</div><div class="lbl">Ya existen (se agrega al historial)</div></div>' +
+      '<div class="kpi"><div class="num">' + repetidas + '</div><div class="lbl">Repetidos en el archivo (varias postulaciones)</div></div>' +
+      '<div class="kpi ' + (invalidas.length ? 'alerta' : '') + '"><div class="num">' + invalidas.length + '</div><div class="lbl">Filas con error (no se importan)</div></div></div>' +
+      (invalidas.length ? '<details><summary class="suave" style="cursor:pointer">Ver filas con error</summary><p class="suave">' + invalidas.slice(0, 200).map(function (x) { return 'Fila ' + x.fila + ': ' + x.error; }).join('<br>') + '</p></details>' : '') +
+      '<div class="tabla-scroll" style="margin-top:10px"><table><tr><th>Fila</th>' + cols.map(function (c) { return '<th>' + esc(et(c)) + '</th>'; }).join('') + '<th></th></tr>' +
+      validas.slice(0, 10).map(function (f) {
+        var ced = String(f.cedula).toUpperCase().replace(/[\s.\-,]/g, '');
+        return '<tr><td>' + f._fila + '</td>' + cols.map(function (c) { return '<td>' + esc(f[c] || '') + '</td>'; }).join('') + '<td>' + (ex[ced] ? '<span class="chip amarillo">Ya existe</span>' : '<span class="chip verde">Nuevo</span>') + '</td></tr>';
+      }).join('') + '</table></div>' + (validas.length > 10 ? '<p class="suave">… y ' + (validas.length - 10) + ' filas más.</p>' : '') +
+      '<div class="aviso info">Los candidatos importados quedan con la nota "verificar autorización de datos": pide la autorización (Ley 1581) cuando vuelvas a contactarlos.</div>' +
+      '<div class="fila-btns"><button class="btn ok" id="impGo"' + (validas.length ? '' : ' disabled') + '>Importar ' + validas.length + ' filas</button></div><div id="impProg"></div></div>';
+    $('impGo').onclick = function () { ejecutarImportacion(validas); };
+  }).catch(function (e) { $('impPaso3').innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+}
+
+function ejecutarImportacion(filas) {
+  var b = $('impGo'); b.disabled = true;
+  var lote = 'IMP-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+  var opcionesImp = { etapaPorDefecto: $('impEtapa').value, fechaPorDefecto: $('impFecha').value };
+  var TAM = 250, bloques = [];
+  for (var i = 0; i < filas.length; i += TAM) bloques.push(filas.slice(i, i + TAM));
+  var total = { nuevos: 0, actualizados: 0, postulaciones: 0, alertas: 0, errores: [], avisos: [] };
+  var prog = $('impProg');
+  var siguiente = function (k) {
+    prog.innerHTML = '<p>Importando bloque ' + (k + 1) + ' de ' + bloques.length + '…</p><div class="barra"><span class="pista"><span class="rel" style="display:block;width:' + Math.round(k / bloques.length * 100) + '%"></span></span></div>';
+    if (k >= bloques.length) return terminar();
+    api('importarLote', lote, bloques[k], opcionesImp).then(function (r) {
+      ['nuevos', 'actualizados', 'postulaciones', 'alertas'].forEach(function (x) { total[x] += r[x]; });
+      total.errores = total.errores.concat(r.errores); total.avisos = total.avisos.concat(r.avisos);
+      siguiente(k + 1);
+    }).catch(function (e) {
+      prog.innerHTML = '<div class="aviso rojo">Se detuvo en el bloque ' + (k + 1) + ': ' + esc(msgErr(e)) + '. Lo ya importado quedó guardado en el lote ' + esc(lote) + '.</div>';
+    });
+  };
+  var terminar = function () {
+    prog.innerHTML = '<div class="aviso verde"><strong>Importación terminada</strong> (lote ' + esc(lote) + '): ' + total.nuevos + ' candidatos nuevos, ' + total.actualizados +
+      ' completados con datos que les faltaban, ' + total.postulaciones + ' postulaciones en el historial' + (total.alertas ? ', ' + total.alertas + ' alertas de no contactar' : '') + '.</div>' +
+      (total.errores.length ? '<div class="aviso amarillo"><strong>' + total.errores.length + ' filas no se importaron:</strong><br>' + total.errores.slice(0, 100).map(function (x) { return 'Fila ' + x.fila + (x.cedula ? ' (' + esc(x.cedula) + ')' : '') + ': ' + esc(x.error); }).join('<br>') + '</div>' : '') +
+      (total.avisos.length ? '<details><summary class="suave" style="cursor:pointer">' + total.avisos.length + ' avisos</summary><p class="suave">' + total.avisos.slice(0, 200).map(function (x) { return 'Fila ' + x.fila + ' (' + esc(x.cedula) + '): ' + esc(x.aviso); }).join('<br>') + '</p></details>' : '') +
+      '<div class="fila-btns"><button class="btn" onclick="ir(\'candidatos\')">Ver candidatos</button></div>';
+    toast('Importación terminada');
+    pintarHistorial();
+  };
+  siguiente(0);
+}
+
+function pintarHistorial() {
+  api('listarImportaciones').then(function (l) {
+    if (!$('impHist')) return;
+    $('impHist').innerHTML = !l.length ? '' : '<div class="tarjeta"><h2>Importaciones anteriores</h2><table><tr><th>Lote</th><th>Postulaciones</th><th>Usuario</th><th>Fecha</th><th></th></tr>' +
+      l.map(function (x) {
+        return '<tr><td>' + esc(x.lote) + '</td><td>' + x.postulaciones + '</td><td>' + esc(x.usuario) + '</td><td>' + esc(x.fecha) + '</td><td>' +
+          (esJefe() ? '<button class="btn sec peq" data-deshacer="' + esc(x.lote) + '">Deshacer</button>' : '') + '</td></tr>';
+      }).join('') + '</table><p class="suave">"Deshacer" borra las postulaciones y alertas de ese lote, y los candidatos que creó (si no tienen otras postulaciones).</p></div>';
+    $('impHist').querySelectorAll('[data-deshacer]').forEach(function (b) {
+      b.onclick = function () {
+        var lote = b.getAttribute('data-deshacer');
+        modal('Deshacer importación', '<p>Se eliminarán las postulaciones y alertas del lote <strong>' + esc(lote) + '</strong> y los candidatos que creó. Esta acción no se puede revertir.</p>', 'Deshacer', function () {
+          return api('deshacerImportacion', lote).then(function (r) { toast('Deshecho: ' + r.Postulaciones + ' postulaciones, ' + r.Candidatos + ' candidatos'); pintarHistorial(); });
+        }, 'peligro');
+      };
+    });
+  }).catch(function () {});
+}
+</script>

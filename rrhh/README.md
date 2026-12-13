@@ -11,6 +11,7 @@ No necesita servidor ni pagos: corre sobre Google Apps Script con la cuenta de G
 | Módulo | Para qué sirve |
 |---|---|
 | **Link público para candidatos** | El candidato llena el formulario, adjunta su hoja de vida digital y autoriza el tratamiento de datos (Ley 1581 de 2012). Todo queda registrado en el Sheet sin que RR.HH. digite nada. |
+| **Importar candidatos antiguos** | Sube el Excel o CSV que RR.HH. ya tiene (o pega las celdas). La app reconoce las columnas aunque tengan otros nombres, muestra una vista previa con errores y carga cientos de registros en segundos: historial, resultados, motivos de rechazo y personas vetadas. Nunca sobrescribe datos existentes y cada importación se puede **deshacer**. |
 | **Precalificación automática** | Compara la experiencia y los estudios del candidato con los requisitos mínimos de la vacante y lo marca "Cumple" o "No cumple". |
 | **Control de reincidencia** | Si la cédula ya existe, avisa cuántas veces se ha postulado, si fue rechazado y por qué. El candidato no ve esta marca. |
 | **Verificar cédula** | Antes de llamar a alguien: semáforo verde, amarillo o rojo con todo su historial. |
@@ -34,7 +35,7 @@ Hazlo con la cuenta de Google de la empresa que será la dueña de los datos (pr
 2. **Abre Apps Script.** En el Sheet: menú **Extensiones → Apps Script**.
 3. **Copia los archivos** de la carpeta `apps-script/`:
    - Reemplaza el contenido de `Código.gs` por el de **`Code.gs`**.
-   - Crea con **+ → HTML** estos archivos, con estos nombres exactos (sin `.html`) y pega su contenido: **`App`**, **`Postular`**, **`Estilos`**, **`Evaluacion`**.
+   - Crea con **+ → HTML** estos archivos, con estos nombres exactos (sin `.html`) y pega su contenido: **`App`**, **`Postular`**, **`Estilos`**, **`Evaluacion`**, **`Importar`**.
    - En **Configuración del proyecto** (ícono ⚙) activa *"Mostrar el archivo de manifiesto appsscript.json"* y reemplaza su contenido por el de **`appsscript.json`**.
 4. **Ejecuta la instalación.** Arriba elige la función **`setup`** y pulsa **Ejecutar**. Google pedirá permisos (Sheets, Drive, Calendar y correo); acéptalos.
    Si aparece "Google no verificó esta app": *Configuración avanzada → Ir a (nombre del proyecto)*. Es normal en scripts propios.
@@ -52,7 +53,16 @@ Hazlo con la cuenta de Google de la empresa que será la dueña de los datos (pr
 1. Ingresa como `jefe.rrhh` y cambia la clave.
 2. **Vacantes** → borra o cierra la vacante de ejemplo y crea las reales, con experiencia y estudios mínimos.
 3. **Configuración** → revisa los módulos y las listas.
-4. **Link para candidatos** → copia el mensaje y compártelo por WhatsApp, redes sociales o portales de empleo.
+4. **Importar candidatos** → sube el Excel con los candidatos antiguos (ver abajo).
+5. **Link para candidatos** → copia el mensaje y compártelo por WhatsApp, redes sociales o portales de empleo.
+
+### Importar la base de datos antigua
+- Sirve cualquier Excel (.xlsx o .xls) o CSV; no hace falta cambiar los nombres de las columnas. Solo son obligatorios el **documento** y el **nombre**.
+- Columnas útiles: cargo, fecha, resultado ("rechazado", "no apto", "contratado", "desistió"…), motivo u observación y una columna **"No volver a contactar"** con SI o NO (solo crea alertas si importa el Jefe).
+- Si una persona aparece varias veces, se guardan todas sus postulaciones; si ya existe en la plataforma, se agrega a su historial y solo se completan los datos que le faltaban.
+- Las columnas con datos sensibles (estado civil, religión, sexo, etc.) nunca se asignan solas, y las filas con motivos discriminatorios se rechazan para que las corrijas.
+- Los candidatos importados quedan marcados "verificar autorización": pídeles la autorización de datos cuando los vuelvas a contactar.
+- Si algo salió mal, el Jefe puede **deshacer** la importación completa desde la misma pantalla.
 
 ### Actualizar el código más adelante
 Pega los archivos nuevos en el editor y ve a **Implementar → Gestionar implementaciones → ✏ → Versión: Nueva versión → Implementar**.
@@ -96,6 +106,7 @@ rrhh/
 │   ├── Code.gs           Backend: datos, reglas, Drive, Calendar, seguridad
 │   ├── App.html          Plataforma interna (Jefe y Asistente de RR.HH.)
 │   ├── Evaluacion.html   Pruebas psicotécnicas y cuadro de competencias
+│   ├── Importar.html     Importación masiva desde Excel o CSV
 │   ├── Postular.html     Formulario público para candidatos
 │   ├── Estilos.html      Estilos compartidos
 │   └── appsscript.json   Manifiesto (zona horaria Bogotá, aplicación web)

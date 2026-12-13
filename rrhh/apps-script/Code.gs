@@ -18,7 +18,7 @@ const TODOS = [ROLES.JEFE, ROLES.ASISTENTE];
 
 // Etapas fijas (la lógica depende de ellas). Las intermedias se editan en Configuración.
 const ETAPAS_INICIO = ['Postulado', 'Entrevista', 'Pruebas'];
-const ETAPAS_FIN = ['Aprobado', 'Rechazado', 'Desistió'];
+const ETAPAS_FIN = ['Aprobado', 'Rechazado', 'Desistió', 'Histórico'];  // 'Histórico' = proceso antiguo cerrado sin resultado registrado
 
 // Solo motivos objetivos y verificables (Ley 1581/2012 y no discriminación).
 const CATEGORIAS_RECHAZO_BASE = [
@@ -86,17 +86,17 @@ const TERMINOS_PROHIBIDOS = [
 const HOJAS = {
   Candidatos: ['Cedula', 'TipoDocumento', 'Nombres', 'Apellidos', 'Telefono', 'Correo', 'Ciudad', 'Direccion',
     'FechaNacimiento', 'NivelEstudios', 'Profesion', 'PrimeraPostulacion', 'UltimaPostulacion', 'TotalPostulaciones',
-    'EstadoActual', 'AlertaActiva', 'AutorizacionDatos', 'VersionAutorizacion', 'CarpetaDrive', 'Actualizado'],
+    'EstadoActual', 'AlertaActiva', 'AutorizacionDatos', 'VersionAutorizacion', 'CarpetaDrive', 'Actualizado', 'LoteImportacion'],
   Postulaciones: ['IdPostulacion', 'Cedula', 'Fecha', 'Vacante', 'Fuente', 'AspiracionSalarial', 'AniosExperiencia',
     'UltimaEmpresa', 'Disponibilidad', 'Etapa', 'CategoriaRechazo', 'MotivoRechazo', 'SoporteRechazoURL',
-    'HojaVidaURL', 'Precalificacion', 'MarcaRevision', 'RegistradoPor', 'Notas', 'Actualizado', 'ActualizadoPor'],
+    'HojaVidaURL', 'Precalificacion', 'MarcaRevision', 'RegistradoPor', 'Notas', 'Actualizado', 'ActualizadoPor', 'LoteImportacion'],
   Pruebas: ['IdPrueba', 'IdPostulacion', 'Cedula', 'Prueba', 'Fecha', 'Puntajes', 'Interpretacion', 'Conclusion',
     'Evaluador', 'RevisadoPor', 'Actualizado'],
   Competencias: ['IdPostulacion', 'Cedula', 'Fecha', 'Detalle', 'Promedio', 'Concepto', 'Observaciones', 'Evaluador', 'RevisadoPor'],
   Entrevistas: ['IdEntrevista', 'IdPostulacion', 'Cedula', 'Inicio', 'Fin', 'Modalidad', 'Lugar', 'Entrevistadores', 'EventoId',
     'EventoURL', 'Estado', 'Observaciones', 'CreadoPor', 'Actualizado'],
   Alertas: ['IdAlerta', 'Cedula', 'Nivel', 'Categoria', 'Motivo', 'SoporteURL', 'Fecha', 'RegistradoPor', 'Activa',
-    'FechaLevantamiento', 'LevantadoPor', 'MotivoLevantamiento'],
+    'FechaLevantamiento', 'LevantadoPor', 'MotivoLevantamiento', 'LoteImportacion'],
   Vacantes: ['IdVacante', 'Cargo', 'Area', 'Ciudad', 'Requisitos', 'ExperienciaMinima', 'EstudiosMinimos', 'Salario', 'Estado', 'FechaApertura', 'FechaCierre', 'CreadoPor'],
   Usuarios: ['Usuario', 'Nombre', 'Correo', 'Rol', 'Salt', 'Hash', 'Activo', 'DebeCambiarClave', 'UltimoIngreso'],
   Bitacora: ['Fecha', 'Usuario', 'Accion', 'Cedula', 'Detalle'],
@@ -269,7 +269,7 @@ function configCliente() {
   const c = config();
   return { conceptos: CONCEPTOS, etapas: etapas(), categoriasRechazo: c.categoriasRechazo, nivelesAlerta: NIVELES_ALERTA, roles: ROLES, nivelesEstudio: c.nivelesEstudio,
     fuentes: c.fuentes, modalidades: c.modalidadesEntrevista, areasExtra: c.areasCompetenciaExtra, mensajeWhatsApp: c.mensajeWhatsApp,
-    modulos: c.modulos, empresa: c.nombreEmpresa, ajustes: c, tiposLiquidacion: c.tiposLiquidacion, mediosPago: c.mediosPago, etapasFijas: ETAPAS_INICIO.concat(ETAPAS_FIN),
+    modulos: c.modulos, empresa: c.nombreEmpresa, ajustes: c, terminosProhibidos: TERMINOS_PROHIBIDOS, tiposLiquidacion: c.tiposLiquidacion, mediosPago: c.mediosPago, etapasFijas: ETAPAS_INICIO.concat(ETAPAS_FIN),
     urlPublica: ScriptApp.getService().getUrl() + '?p=postular', maxMb: MAX_ARCHIVO_MB };
 }
 
@@ -282,7 +282,7 @@ function resumenInicio(token) {
     const alertas = leerTodo('Alertas').filter(function (a) { return a.Activa === 'SI'; });
     const mes = Utilities.formatDate(new Date(), ZONA, 'yyyy-MM');
     const delMes = posts.filter(function (p) { return String(p.Fecha).indexOf(mes) === 0; });
-    const enProceso = posts.filter(function (p) { return ['Aprobado', 'Rechazado', 'Desistió'].indexOf(p.Etapa) < 0; });
+    const enProceso = posts.filter(function (p) { return ETAPAS_FIN.indexOf(p.Etapa) < 0; });
     const recurrentes = cands.filter(function (c) { return Number(c.TotalPostulaciones) > 1; });
     const porRevisar = posts.filter(function (p) { return p.MarcaRevision; });
     const nuevosCumplen = posts.filter(function (p) { return p.Etapa === 'Postulado' && p.Precalificacion === 'Cumple' && !p.MarcaRevision; });
@@ -658,6 +658,251 @@ function registrarPagoLiquidacion(token, id, pago) {
   });
 }
 
+// ───────────────────────────── Importación masiva de candidatos antiguos ─────────────────────────────
+
+/** Para la vista previa: cuáles de estas cédulas ya existen en la plataforma. */
+function cedulasExistentes(token, lista) {
+  return conSesion(token, TODOS, function () {
+    const set = {};
+    leerTodo('Candidatos').forEach(function (c) { set[c.Cedula] = true; });
+    return (lista || []).map(normalizarCedula).filter(function (c) { return set[c]; });
+  });
+}
+
+/**
+ * Importa un bloque de filas (máx. ~300 por llamada). Cada fila crea o completa el candidato y agrega una postulación histórica.
+ * Nunca sobrescribe datos que ya existen en la plataforma: solo llena los campos vacíos.
+ */
+function importarLote(token, lote, filas, opciones) {
+  return conSesion(token, TODOS, function (s) {
+    opciones = opciones || {};
+    if (!/^IMP-[\w-]+$/.test(String(lote))) throw new Error('Identificador de lote no válido.');
+    if (!Array.isArray(filas) || filas.length > 400) throw new Error('Envía entre 1 y 400 filas por bloque.');
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      const cfg = config();
+      const ahora = new Date();
+      const candidatos = leerTodo('Candidatos');
+      const porCedula = indexar(candidatos, 'Cedula');
+      const nuevosCand = {}, nuevasPost = [], nuevasAlertas = [], errores = [], avisos = [];
+      let actualizados = 0;
+      const alertasActivas = {};
+      leerTodo('Alertas').forEach(function (a) { if (a.Activa === 'SI') alertasActivas[a.Cedula] = true; });
+
+      filas.forEach(function (f) {
+        const n = f._fila;
+        const cedula = normalizarCedula(f.cedula);
+        let nombres = String(f.nombres || '').trim(), apellidos = String(f.apellidos || '').trim();
+        if (!nombres && !apellidos && f.nombreCompleto) { const sep = separarNombre(f.nombreCompleto); nombres = sep[0]; apellidos = sep[1]; }
+        if (!cedula || cedula.length < 4) { errores.push({ fila: n, error: 'Sin número de documento válido' }); return; }
+        if (!nombres) { errores.push({ fila: n, cedula: cedula, error: 'Sin nombre' }); return; }
+
+        // Resultado del proceso → etapa
+        const etapa = mapearEtapa(f.resultado, opciones.etapaPorDefecto || 'Histórico');
+        let categoria = '', motivo = String(f.motivo || '').trim();
+        if (motivo) {
+          try { validarMotivo(motivo); } catch (e) {
+            errores.push({ fila: n, cedula: cedula, error: 'El motivo incluye un criterio sensible o discriminatorio: corrígelo en el archivo y vuelve a importar esta fila' });
+            return;
+          }
+        }
+        if (etapa === 'Rechazado') categoria = mapearCategoria(motivo, cfg.categoriasRechazo);
+
+        const datos = {
+          TipoDocumento: String(f.tipoDocumento || 'CC').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) || 'CC',
+          Nombres: titulo(nombres), Apellidos: titulo(apellidos), Telefono: String(f.telefono || '').replace(/[^\d+]/g, ''),
+          Correo: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(f.correo || '').trim()) ? String(f.correo).trim().toLowerCase() : '',
+          Ciudad: titulo(f.ciudad || ''), Direccion: String(f.direccion || '').trim(), FechaNacimiento: fechaImportada(f.fechaNacimiento) || '',
+          NivelEstudios: mapearEstudios(f.nivelEstudios, cfg.nivelesEstudio), Profesion: String(f.profesion || '').trim()
+        };
+        const fechaTxt = fechaImportada(f.fecha) || fechaImportada(opciones.fechaPorDefecto) || fechaTexto(ahora).slice(0, 10);
+        const fecha = new Date(fechaTxt + 'T12:00:00-05:00');
+
+        const existente = porCedula[cedula];
+        if (existente) {
+          const cambios = {};
+          Object.keys(datos).forEach(function (k) { if (datos[k] && !existente[k]) { cambios[k] = datos[k]; existente[k] = datos[k]; } });
+          if (Object.keys(cambios).length) { cambios.Actualizado = ahora; actualizar('Candidatos', existente._fila, cambios); actualizados++; }
+        } else if (nuevosCand[cedula]) {
+          Object.keys(datos).forEach(function (k) { if (datos[k] && !nuevosCand[cedula][k]) nuevosCand[cedula][k] = datos[k]; });
+        } else {
+          datos.Cedula = cedula; datos.PrimeraPostulacion = fecha; datos.UltimaPostulacion = fecha; datos.TotalPostulaciones = 0;
+          datos.EstadoActual = etapa; datos.AutorizacionDatos = ''; datos.VersionAutorizacion = 'Importación (verificar autorización)';
+          datos.Actualizado = ahora; datos.LoteImportacion = lote;
+          nuevosCand[cedula] = datos;
+        }
+
+        nuevasPost.push({
+          IdPostulacion: nuevoId('POS'), Cedula: cedula, Fecha: fecha, Vacante: String(f.vacante || 'Sin cargo registrado').trim(),
+          Fuente: String(f.fuente || 'Importación de datos antiguos').trim(), AspiracionSalarial: f.aspiracion || '', AniosExperiencia: f.experiencia || '',
+          UltimaEmpresa: f.ultimaEmpresa || '', Etapa: etapa, CategoriaRechazo: categoria, MotivoRechazo: etapa === 'Rechazado' ? motivo : '',
+          HojaVidaURL: /^https?:\/\//.test(String(f.hojaVida || '')) ? f.hojaVida : '', RegistradoPor: s.usuario,
+          Notas: [f.notas, etapa !== 'Rechazado' && motivo ? 'Observación: ' + motivo : '', f.resultado ? 'Resultado original: ' + f.resultado : '']
+            .filter(function (x) { return String(x || '').trim(); }).join('\n'),
+          Actualizado: ahora, ActualizadoPor: s.usuario, LoteImportacion: lote
+        });
+
+        if (esAfirmativo(f.noContactar)) {
+          if (s.rol !== ROLES.JEFE) avisos.push({ fila: n, cedula: cedula, aviso: 'Marcado "no volver a contactar": solo el Jefe de RR.HH. puede crear la alerta' });
+          else if (!alertasActivas[cedula]) {
+            alertasActivas[cedula] = true;
+            nuevasAlertas.push({ IdAlerta: nuevoId('ALR'), Cedula: cedula, Nivel: 'No volver a contactar', Categoria: categoria || 'Otro motivo objetivo',
+              Motivo: motivo || 'Importado de registros antiguos de RR.HH. (sin motivo detallado en el archivo).', Fecha: ahora, RegistradoPor: s.usuario,
+              Activa: 'SI', LoteImportacion: lote });
+          }
+        }
+        if (!datos.Telefono && !existente) avisos.push({ fila: n, cedula: cedula, aviso: 'Sin teléfono' });
+      });
+
+      agregarVarios('Candidatos', Object.keys(nuevosCand).map(function (k) { return nuevosCand[k]; }));
+      agregarVarios('Postulaciones', nuevasPost);
+      agregarVarios('Alertas', nuevasAlertas);
+      recalcularTodos();
+      bitacora(s.usuario, 'Importación ' + lote, '', nuevasPost.length + ' postulaciones, ' + Object.keys(nuevosCand).length + ' candidatos nuevos, ' + errores.length + ' errores');
+      return { nuevos: Object.keys(nuevosCand).length, actualizados: actualizados, postulaciones: nuevasPost.length, alertas: nuevasAlertas.length,
+        errores: errores, avisos: avisos };
+    } finally {
+      lock.releaseLock();
+    }
+  });
+}
+
+/** Elimina todo lo que creó una importación (candidatos nuevos, postulaciones y alertas de ese lote). */
+function deshacerImportacion(token, lote) {
+  return conSesion(token, [ROLES.JEFE], function (s) {
+    if (!/^IMP-[\w-]+$/.test(String(lote))) throw new Error('Lote no válido.');
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      const borradas = { Postulaciones: borrarFilasDonde('Postulaciones', 'LoteImportacion', lote), Alertas: borrarFilasDonde('Alertas', 'LoteImportacion', lote) };
+      // Solo se borran candidatos creados por el lote que ya no tengan postulaciones de otro origen.
+      const conPost = {};
+      leerTodo('Postulaciones').forEach(function (p) { conPost[p.Cedula] = true; });
+      borradas.Candidatos = borrarFilasDonde('Candidatos', 'LoteImportacion', lote, function (fila, idx) { return !conPost[String(fila[idx.Cedula]).trim()]; });
+      recalcularTodos();
+      bitacora(s.usuario, 'Deshizo importación ' + lote, '', JSON.stringify(borradas));
+      return borradas;
+    } finally { lock.releaseLock(); }
+  });
+}
+
+function listarImportaciones(token) {
+  return conSesion(token, TODOS, function () {
+    const lotes = {};
+    leerTodo('Postulaciones').forEach(function (p) {
+      if (!p.LoteImportacion) return;
+      const l = lotes[p.LoteImportacion] = lotes[p.LoteImportacion] || { lote: p.LoteImportacion, postulaciones: 0, usuario: p.RegistradoPor, fecha: p.Actualizado };
+      l.postulaciones++;
+    });
+    return Object.keys(lotes).map(function (k) { return lotes[k]; }).sort(function (a, b) { return a.lote < b.lote ? 1 : -1; });
+  });
+}
+
+function agregarVarios(nombre, objs) {
+  if (!objs.length) return;
+  const sh = hoja(nombre), enc = HOJAS[nombre];
+  const valores = objs.map(function (o) { return enc.map(function (c) { return o[c] !== undefined ? o[c] : ''; }); });
+  sh.getRange(sh.getLastRow() + 1, 1, valores.length, enc.length).setValues(valores);
+}
+
+function borrarFilasDonde(nombre, columna, valor, condicionExtra) {
+  const sh = hoja(nombre), enc = HOJAS[nombre], n = sh.getLastRow();
+  if (n < 2) return 0;
+  const idx = {}; enc.forEach(function (c, i) { idx[c] = i; });
+  const datos = sh.getRange(2, 1, n - 1, enc.length).getValues();
+  const quedan = datos.filter(function (f) { return !(String(f[idx[columna]]) === valor && (!condicionExtra || condicionExtra(f, idx))); });
+  const borradas = datos.length - quedan.length;
+  if (!borradas) return 0;
+  sh.getRange(2, 1, datos.length, enc.length).clearContent();
+  if (quedan.length) sh.getRange(2, 1, quedan.length, enc.length).setValues(quedan);
+  return borradas;
+}
+
+/** Recalcula en bloque el total de postulaciones, la etapa actual y la alerta de todos los candidatos. */
+function recalcularTodos() {
+  const sh = hoja('Candidatos'), enc = HOJAS.Candidatos, n = sh.getLastRow();
+  if (n < 2) return;
+  const posts = {}, alertas = {};
+  leerTodo('Postulaciones').forEach(function (p) { (posts[p.Cedula] = posts[p.Cedula] || []).push(p); });
+  leerTodo('Alertas').forEach(function (a) {
+    if (a.Activa !== 'SI') return;
+    if (a.Nivel === 'No volver a contactar' || !alertas[a.Cedula]) alertas[a.Cedula] = a.Nivel;
+  });
+  const iCed = enc.indexOf('Cedula');
+  const cols = ['PrimeraPostulacion', 'UltimaPostulacion', 'TotalPostulaciones', 'EstadoActual', 'AlertaActiva'];
+  const datos = sh.getRange(2, 1, n - 1, enc.length).getValues();
+  const salida = datos.map(function (f) {
+    const ps = (posts[String(f[iCed]).trim()] || []).slice().sort(function (a, b) { return String(a.Fecha) < String(b.Fecha) ? -1 : 1; });
+    const actual = cols.map(function (c) { return f[enc.indexOf(c)]; });
+    if (!ps.length) return [actual[0], actual[1], 0, actual[3], alertas[String(f[iCed]).trim()] || ''];
+    return [ps[0].Fecha, ps[ps.length - 1].Fecha, ps.length, ps[ps.length - 1].Etapa, alertas[String(f[iCed]).trim()] || ''];
+  });
+  // Las cinco columnas son contiguas en la hoja Candidatos.
+  sh.getRange(2, enc.indexOf('PrimeraPostulacion') + 1, salida.length, cols.length).setValues(salida);
+}
+
+function separarNombre(completo) {
+  const p = String(completo).trim().replace(/\s+/g, ' ').split(' ');
+  if (p.length >= 4) return [p.slice(0, 2).join(' '), p.slice(2).join(' ')];
+  if (p.length === 3) return [p[0], p.slice(1).join(' ')];
+  if (p.length === 2) return [p[0], p[1]];
+  return [p[0] || '', ''];
+}
+
+function sinTildes(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+
+function mapearEtapa(resultado, defecto) {
+  const r = sinTildes(resultado);
+  if (!r) return defecto;
+  const exacta = etapas().filter(function (e) { return sinTildes(e) === r; })[0];
+  if (exacta) return exacta;
+  if (/rechaz|no apto|no seleccion|descart|no cumple|no continua|no recomend|negad/.test(r)) return 'Rechazado';
+  if (/contrat|aprob|seleccionad|ingreso|vinculad|apto|recomendad|exitoso/.test(r)) return 'Aprobado';
+  if (/desist|no asist|no se present|retir|no contest|no interes|declin/.test(r)) return 'Desistió';
+  if (/entrevist/.test(r)) return 'Entrevista';
+  if (/prueba/.test(r)) return 'Pruebas';
+  return defecto;
+}
+
+function mapearCategoria(motivo, categorias) {
+  const m = sinTildes(motivo);
+  const reglas = [
+    [/referenc/, 'Referencias laborales negativas'], [/antecedent|procuradur|contralor|policia|judicial|disciplinar|fiscal/, 'Antecedentes judiciales, disciplinarios o fiscales'],
+    [/psicotec|16pf|raven|wartegg|personalidad|prueba psic/, 'Resultado de pruebas psicotécnicas'], [/prueba tecnic|conocimiento|examen/, 'Resultado de pruebas técnicas o de conocimiento'],
+    [/falsa|falsific|inconsisten|adulter/, 'Documentación falsa o inconsistente'], [/conducta|grosero|agresiv|irrespet|ebri|alcohol/, 'Conducta inapropiada durante el proceso'],
+    [/no asist|desist|no se present/, 'No asistió / desistió del proceso'], [/perfil|experiencia|estudio|no cumple/, 'No cumple el perfil del cargo']
+  ];
+  for (let i = 0; i < reglas.length; i++) if (reglas[i][0].test(m) && categorias.indexOf(reglas[i][1]) >= 0) return reglas[i][1];
+  return categorias.indexOf('Otro motivo objetivo') >= 0 ? 'Otro motivo objetivo' : categorias[categorias.length - 1];
+}
+
+function mapearEstudios(texto, niveles) {
+  const t = sinTildes(texto);
+  if (!t) return '';
+  const exacto = niveles.filter(function (n) { return sinTildes(n) === t; })[0];
+  if (exacto) return exacto;
+  const pistas = [[/maestr|magister|doctor|phd/, 'Maestría'], [/especializ/, 'Especialización'], [/tecnolog/, 'Tecnólogo'], [/tecnic/, 'Técnico'],
+    [/profesional|universitar|pregrado|ingenier|licenciad|administrador|contador/, 'Profesional'], [/bachill|secundar|11|once/, 'Bachiller'], [/primar/, 'Primaria']];
+  for (let i = 0; i < pistas.length; i++) {
+    if (pistas[i][0].test(t)) { const n = niveles.filter(function (x) { return sinTildes(x).indexOf(sinTildes(pistas[i][1])) === 0; })[0]; if (n) return n; }
+  }
+  return String(texto).trim();
+}
+
+function esAfirmativo(v) { return /^(si|sí|s|x|yes|1|verdadero|true)$/i.test(String(v || '').trim()); }
+
+/** Acepta 2024-03-15, 15/03/2024, 15-03-2024, 15/03/24 o una fecha de Excel ya convertida. */
+function fechaImportada(v) {
+  if (!v) return '';
+  const t = String(v).trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  return '';
+}
+
 // ───────────────────────────── Pruebas psicotécnicas y competencias ─────────────────────────────
 
 function obtenerEvaluacion(token, idPostulacion) {
@@ -890,7 +1135,8 @@ function correoConfirmacion(c, vacante) {
 function recalcularCandidato(cedula) {
   const c = buscarCandidato(cedula);
   if (!c) return;
-  const posts = leerTodo('Postulaciones').filter(function (p) { return p.Cedula === cedula; });
+  const posts = leerTodo('Postulaciones').filter(function (p) { return p.Cedula === cedula; })
+    .sort(function (a, b) { return String(a.Fecha) < String(b.Fecha) ? -1 : String(a.Fecha) > String(b.Fecha) ? 1 : 0; });
   const alertas = leerTodo('Alertas').filter(function (a) { return a.Cedula === cedula && a.Activa === 'SI'; });
   const ultima = posts[posts.length - 1];
   const nivel = alertas.some(function (a) { return a.Nivel === 'No volver a contactar'; }) ? 'No volver a contactar'

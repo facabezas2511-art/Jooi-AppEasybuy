@@ -76,6 +76,7 @@
     <button data-v="verificar">Verificar cédula</button>
     <button data-v="candidatos">Candidatos</button>
     <button data-v="nueva">Registrar postulación</button>
+    <button data-v="importar">Importar candidatos</button>
     <button data-v="vacantes">Vacantes</button>
     <button data-v="link" data-mod="linkPublico">Link para candidatos</button>
     <button data-v="liquidaciones" data-mod="liquidaciones">Liquidaciones</button>
@@ -465,7 +466,7 @@ function bloqueCompetencias(f, p) {
 VISTAS.nueva = function (arg) {
   arg = arg || {};
   var c = arg.candidato || {};
-  VISTA.innerHTML = '<h1>Registrar postulación</h1><div class="aviso info">Úsalo solo para hojas de vida que llegan por otros medios (físicas, correo, portales). Lo ideal es que el candidato llene el <a href="#" id="irLink">link público</a> y así no hay que digitar nada.</div>' +
+  VISTA.innerHTML = '<h1>Registrar postulación</h1><div class="aviso info">Úsalo solo para hojas de vida que llegan por otros medios (físicas, correo, portales). Lo ideal es que el candidato llene el <a href="#" id="irLink">link público</a>; y si tienes muchos registros antiguos en Excel, usa <a href="#" id="irImp">Importar candidatos</a>.</div>' +
     '<form id="fNueva" class="tarjeta"><div class="rejilla">' +
     '<div><label>Tipo de documento</label><select name="tipoDocumento">' + ['CC', 'CE', 'PPT', 'PA'].map(function (t) { return '<option' + (c.TipoDocumento === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
     campo('cedula', 'Número de documento *', arg.cedula) + campo('nombres', 'Nombres *', c.Nombres) + campo('apellidos', 'Apellidos *', c.Apellidos) +
@@ -479,6 +480,7 @@ VISTAS.nueva = function (arg) {
     '<label class="check" style="margin-top:14px"><input type="checkbox" name="autoriza"> <span>El candidato firmó la <strong>autorización de tratamiento de datos personales</strong> (Ley 1581 de 2012).</span></label>' +
     '<div id="nErr" class="error"></div><div class="fila-btns"><button class="btn">Guardar postulación</button></div></form>';
   $('irLink').onclick = function (e) { e.preventDefault(); ir('link'); };
+  $('irImp').onclick = function (e) { e.preventDefault(); ir('importar'); };
   api('listarVacantes').then(function (vs) {
     $('nVac').innerHTML = vs.filter(function (v) { return v.Estado === 'Abierta'; }).map(function (v) { return '<option value="' + esc(v.IdVacante) + '">' + esc(v.Cargo) + '</option>'; }).join('') +
       '<option value="">Postulación espontánea</option>';
@@ -703,5 +705,6 @@ VISTAS.nomina = function () { vistaEnPreparacion('Nómina', 'Cuando definas sala
 })();
 </script>
 <?!= include('Evaluacion'); ?>
+<?!= include('Importar'); ?>
 </body>
 </html>
