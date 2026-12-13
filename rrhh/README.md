@@ -22,7 +22,8 @@ No necesita servidor ni pagos: corre sobre Google Apps Script con la cuenta de G
 | **Cuadro de habilidades por área** | Puntaje de 1 a 5 por competencia (razonamiento, estabilidad emocional, liderazgo, normas, etc.), sugerido a partir de las pruebas y ajustable por el evaluador. Promedio, concepto final e informe imprimible en PDF. |
 | **Liquidaciones** | Control de liquidaciones, primas, cesantías, intereses y vacaciones: pagadas, por pagar y vencidas, con fecha límite legal sugerida, estimado de indemnización moratoria (art. 65 CST) y soporte de pago. |
 | **Configuración** | El Jefe de RR.HH. activa o desactiva módulos y edita listas (etapas, motivos de rechazo, fuentes, niveles de estudio, áreas de competencia, tipos de pago, mensajes) sin tocar código. |
-| **Gestión de desempeño / Nómina** | Previstos y apagados; se construyen cuando se definan sus reglas. |
+| **Nómina** | Empleados por área con su periodicidad: **Logística y Administración quincenal, Ventas mensual** (editable). Se cargan las novedades del periodo (horas extra, recargos, dominicales, incapacidades, licencias, vacaciones, comisiones, bonos, préstamos, libranzas, embargos) a mano o desde Excel, y la app calcula devengados, auxilio de transporte, salud, pensión, fondo de solidaridad, retención en la fuente, aportes del empleador, provisiones de prestaciones y neto a pagar. Genera desprendibles imprimibles, archivo CSV para el banco y detalle para el contador. También calcula la **liquidación definitiva** (cesantías, intereses, prima, vacaciones e indemnización art. 64) y la pasa a Liquidaciones como "por pagar". Un candidato aprobado se vincula como empleado con un clic. |
+| **Gestión de desempeño** | Previsto y apagado; se construye cuando se definan sus reglas. |
 
 Usuarios: **Jefe de RR.HH.** (todo) y **Asistente de RR.HH.** (todo excepto Configuración, crear o editar vacantes, crear o levantar alertas, eliminar pruebas y editar liquidaciones ya pagadas).
 Cada acción queda en la hoja **Bitacora** (quién, qué y cuándo).
@@ -35,7 +36,7 @@ Hazlo con la cuenta de Google de la empresa que será la dueña de los datos (pr
 2. **Abre Apps Script.** En el Sheet: menú **Extensiones → Apps Script**.
 3. **Copia los archivos** de la carpeta `apps-script/`:
    - Reemplaza el contenido de `Código.gs` por el de **`Code.gs`**.
-   - Crea con **+ → HTML** estos archivos, con estos nombres exactos (sin `.html`) y pega su contenido: **`App`**, **`Postular`**, **`Estilos`**, **`Evaluacion`**, **`Importar`**.
+   - Crea con **+ → HTML** estos archivos, con estos nombres exactos (sin `.html`) y pega su contenido: **`App`**, **`Postular`**, **`Estilos`**, **`Evaluacion`**, **`Importar`**, **`Nomina`**.
    - En **Configuración del proyecto** (ícono ⚙) activa *"Mostrar el archivo de manifiesto appsscript.json"* y reemplaza su contenido por el de **`appsscript.json`**.
 4. **Ejecuta la instalación.** Arriba elige la función **`setup`** y pulsa **Ejecutar**. Google pedirá permisos (Sheets, Drive, Calendar y correo); acéptalos.
    Si aparece "Google no verificó esta app": *Configuración avanzada → Ir a (nombre del proyecto)*. Es normal en scripts propios.
@@ -55,6 +56,8 @@ Hazlo con la cuenta de Google de la empresa que será la dueña de los datos (pr
 3. **Configuración** → revisa los módulos y las listas.
 4. **Importar candidatos** → sube el Excel con los candidatos antiguos (ver abajo).
 5. **Link para candidatos** → copia el mensaje y compártelo por WhatsApp, redes sociales o portales de empleo.
+6. **Nómina → Empleados → Importar desde Excel** → carga el personal actual (cédula, nombre, área, cargo, fecha de ingreso, salario, ARL, banco y cuenta). Revisa **Nómina → Parámetros legales** con el contador.
+7. Cada quincena o mes: **Nómina → Nuevo periodo** → carga novedades (o el Excel de horas extra) → **Liquidar** → revisa → desprendibles y archivo del banco → **Marcar como pagado**.
 
 ### Importar la base de datos antigua
 - Sirve cualquier Excel (.xlsx o .xls) o CSV; no hace falta cambiar los nombres de las columnas. Solo son obligatorios el **documento** y el **nombre**.
@@ -80,6 +83,10 @@ La URL no cambia. Si se agregaron hojas nuevas, ejecuta otra vez `setup` (no bor
 | Alertas | Alertas "No volver a contactar" o "Precaución", con motivo, soporte y quién las levantó |
 | Vacantes | Cargos, requisitos mínimos y estado (abierta o cerrada) |
 | Liquidaciones | Pagos laborales, valor, saldo, fecha límite, pagos y soportes |
+| Empleados | Datos laborales: área, periodicidad, salario, tipo de contrato, ARL, EPS, fondo, cuenta bancaria, deducciones para retención |
+| Periodos | Quincenas y meses de nómina con su estado (Borrador, Liquidado, Pagado) y totales |
+| Novedades | Horas extra, recargos, incapacidades, comisiones, descuentos… de cada periodo |
+| NominaDetalle | Resultado del cálculo por empleado y periodo (devengados, deducciones, aportes, provisiones, neto) |
 | Usuarios | Usuarios, rol y correo (las claves se guardan cifradas) |
 | Configuracion | Módulos activos y listas editables |
 | Bitacora | Registro de auditoría de cada acción |
@@ -91,6 +98,9 @@ Recomendación: no edites a mano las columnas de identificadores (`Id...`, `Cedu
 - **No discriminación:** los motivos de rechazo y alertas se limitan a categorías objetivas, y la app bloquea textos con criterios sensibles.
 - **Ley 1090 de 2006:** la app sugiere interpretaciones, pero el concepto debe revisarlo y firmarlo un psicólogo con tarjeta profesional (campo "Revisado por").
 - **Art. 65 del CST:** alerta de mora en liquidaciones definitivas con un estimado de la indemnización moratoria (orientativo; confirmar con contador o abogado).
+
+- **Nómina (parámetros 2026, editables en Nómina → Parámetros legales):** SMMLV $1.750.905, auxilio de transporte $249.095, UVT $52.374; jornada de **42 horas semanales** desde el 15 de julio de 2026; recargo dominical y festivo del **90 %** desde el 1 de julio de 2026 (100 % desde julio de 2027, Ley 2466 de 2025); trabajo nocturno desde las 7 p. m. con recargo del 35 %; exoneración de aportes del art. 114-1 ET; regla del 40 % de pagos no salariales (Ley 1393 de 2010); retención en la fuente procedimiento 1 (art. 383 ET).
+- **Nómina electrónica:** la app no transmite a la DIAN; exporta el detalle para el proveedor de nómina electrónica o el contador. Los cálculos son una herramienta de apoyo: valida la primera nómina con el contador antes de pagar.
 
 Pendiente para la empresa: publicar su **Política de Tratamiento de Datos Personales** y definir cuánto tiempo conserva la información de candidatos no seleccionados.
 
@@ -107,6 +117,7 @@ rrhh/
 │   ├── App.html          Plataforma interna (Jefe y Asistente de RR.HH.)
 │   ├── Evaluacion.html   Pruebas psicotécnicas y cuadro de competencias
 │   ├── Importar.html     Importación masiva desde Excel o CSV
+│   ├── Nomina.html       Nómina, desprendibles y liquidación definitiva
 │   ├── Postular.html     Formulario público para candidatos
 │   ├── Estilos.html      Estilos compartidos
 │   └── appsscript.json   Manifiesto (zona horaria Bogotá, aplicación web)

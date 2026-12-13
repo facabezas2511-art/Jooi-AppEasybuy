@@ -334,6 +334,7 @@ function renderFicha(f) {
         bloqueEntrevistas(f, p) + bloqueCompetencias(f, p) +
         '<div class="fila-btns"><select data-etapa="' + esc(p.IdPostulacion) + '" style="width:auto">' + opciones(CFG.etapas, p.Etapa) + '</select>' +
         (mod('entrevistas') ? '<button class="btn peq" data-agendar="' + esc(p.IdPostulacion) + '">📅 Agendar entrevista</button>' : '') +
+        (mod('nomina') && p.Etapa === 'Aprobado' ? '<button class="btn ok peq" data-vincular="' + esc(c.Cedula) + '">Vincular como empleado</button>' : '') +
         (mod('pruebas') ? '<button class="btn sec peq" data-eval="' + esc(p.IdPostulacion) + '">Pruebas y competencias</button>' : '') +
         '<button class="btn sec peq" data-nota="' + esc(p.IdPostulacion) + '">Agregar nota</button></div></div>';
     }).join('') +
@@ -343,6 +344,7 @@ function renderFicha(f) {
 
   var refrescar = function (nueva) { var n = renderFicha(nueva); cont.replaceWith(n); };
 
+  cont.querySelectorAll('[data-vincular]').forEach(function (b) { b.onclick = function () { ir('nomina', { tab: 'empleados', desdeCandidato: b.getAttribute('data-vincular') }); }; });
   cont.querySelectorAll('[data-eval]').forEach(function (b) { b.onclick = function () { ir('evaluacion', b.getAttribute('data-eval')); }; });
   cont.querySelectorAll('[data-agendar]').forEach(function (b) {
     b.onclick = function () {
@@ -568,7 +570,7 @@ VISTAS.configuracion = function () {
     ['alertas', 'Alertas de "No volver a contactar"', 'Marcas visibles al verificar la cédula.'],
     ['liquidaciones', 'Liquidaciones pagadas y por pagar', 'Control de pagos de liquidaciones, primas, cesantías y vacaciones con alertas de vencimiento.'],
     ['desempeno', 'Gestión de desempeño (en preparación)', 'Se construirá cuando definas el proceso.'],
-    ['nomina', 'Nómina (en preparación)', 'Se construirá cuando definas las reglas de liquidación.']];
+    ['nomina', 'Nómina', 'Empleados, nómina quincenal y mensual, novedades, desprendibles, archivo para el banco y liquidación definitiva.']];
   var area = function (id, l, ayuda, lista) { return '<div><label for="' + id + '">' + l + '</label><textarea id="' + id + '" style="min-height:130px">' + esc((lista || []).join('\n')) + '</textarea><div class="suave">' + ayuda + '</div></div>'; };
   VISTA.innerHTML = '<h1>Configuración</h1><p class="suave">Activa o desactiva módulos y edita las listas según la necesidad de la empresa. Los cambios aplican de inmediato para todos los usuarios.</p>' +
     '<div class="tarjeta"><h2>Módulos</h2>' + MODS.map(function (x) {
@@ -693,7 +695,6 @@ function vistaEnPreparacion(titulo, texto) {
     '<p class="suave">La estructura de la plataforma ya lo tiene previsto: se activa desde Configuración y usa los mismos candidatos, usuarios y Google Sheet.</p></div>';
 }
 VISTAS.desempeno = function () { vistaEnPreparacion('Gestión de desempeño', 'Cuando definas el proceso (evaluaciones periódicas, objetivos, periodo de prueba), se construye aquí.'); };
-VISTAS.nomina = function () { vistaEnPreparacion('Nómina', 'Cuando definas salarios, auxilios, horas extra, deducciones y periodicidad, la liquidación se construye aquí.'); };
 
 // ─── Arranque ───
 (function () {
@@ -706,5 +707,6 @@ VISTAS.nomina = function () { vistaEnPreparacion('Nómina', 'Cuando definas sala
 </script>
 <?!= include('Evaluacion'); ?>
 <?!= include('Importar'); ?>
+<?!= include('Nomina'); ?>
 </body>
 </html>

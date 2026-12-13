@@ -65,20 +65,21 @@ function valorCelda(v) {
 }
 
 /** Busca la fila de encabezados (la primera con al menos 2 celdas de texto reconocibles) y arma la tabla. */
-function prepararTabla(matriz, nombreArchivo) {
+function prepararTabla(matriz, nombreArchivo, campos) {
+  campos = campos || CAMPOS_IMPORT;
   // Se conserva el número de fila real del archivo para que los errores coincidan con Excel.
   matriz = matriz.map(function (f, i) { var r = f.map(valorCelda); r._n = i + 1; return r; }).filter(function (f) { return f.some(function (x) { return x !== ''; }); });
   if (matriz.length < 2) throw new Error('El archivo no tiene datos suficientes (se necesita una fila de encabezados y al menos una fila de datos).');
   var idxEnc = 0, mejor = -1;
   for (var i = 0; i < Math.min(10, matriz.length); i++) {
-    var puntaje = matriz[i].filter(function (c) { return CAMPOS_IMPORT.some(function (k) { return k[2].indexOf(normTxt(c)) >= 0; }); }).length;
+    var puntaje = matriz[i].filter(function (c) { return campos.some(function (k) { return k[2].indexOf(normTxt(c)) >= 0; }); }).length;
     if (puntaje > mejor) { mejor = puntaje; idxEnc = i; }
   }
   var enc = matriz[idxEnc].map(function (c, j) { return c || 'Columna ' + (j + 1); });
   var filas = matriz.slice(idxEnc + 1).map(function (f) { return { n: f._n, v: f }; });
   // Mapeo automático por sinónimos
   var mapeo = enc.map(function () { return ''; }), usados = {};
-  CAMPOS_IMPORT.forEach(function (campo) {
+  campos.forEach(function (campo) {
     for (var s = 0; s < campo[2].length; s++) {
       var j = enc.findIndex(function (e, jj) { return mapeo[jj] === '' && normTxt(e) === campo[2][s]; });
       if (j >= 0 && !usados[campo[0]]) { mapeo[j] = campo[0]; usados[campo[0]] = true; break; }
@@ -86,14 +87,14 @@ function prepararTabla(matriz, nombreArchivo) {
   });
   // Columnas con datos sensibles nunca se asignan automáticamente (no se usan en selección).
   var sensible = /civil|religi|sexo|genero|raza|etnia|orientacion|hijos|embaraz|discapac|politic/;
-  CAMPOS_IMPORT.forEach(function (campo) { // coincidencia parcial ("Número de cédula del aspirante")
+  campos.forEach(function (campo) { // coincidencia parcial ("Número de cédula del aspirante")
     if (usados[campo[0]]) return;
     var j = enc.findIndex(function (e, jj) { return mapeo[jj] === '' && !sensible.test(normTxt(e)) && campo[2].some(function (s) { return s.length > 3 && normTxt(e).indexOf(s) >= 0; }); });
     if (j >= 0) { mapeo[j] = campo[0]; usados[campo[0]] = true; }
   });
   // Una sola columna "Nombre" sin columna de apellidos suele traer el nombre completo.
   if (usados.nombres && !usados.apellidos && !usados.nombreCompleto) mapeo[mapeo.indexOf('nombres')] = 'nombreCompleto';
-  IMP = { encabezados: enc, filas: filas, mapeo: mapeo, archivo: nombreArchivo };
+  IMP = { encabezados: enc, filas: filas, mapeo: mapeo, archivo: nombreArchivo, campos: campos };
 }
 
 function filaANormalizada(f) {

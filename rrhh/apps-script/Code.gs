@@ -51,7 +51,17 @@ const CONFIG_DEFECTO = {
   mensajeWhatsApp: 'Hola {nombre}, te recordamos tu entrevista para el cargo {cargo} el {fecha}. Lugar: {lugar}. Por favor confirma tu asistencia. ¡Gracias!',
   tiposLiquidacion: ['Liquidación definitiva de contrato', 'Prima de servicios', 'Cesantías', 'Intereses sobre cesantías', 'Vacaciones', 'Bonificación', 'Otro'],
   mediosPago: ['Transferencia bancaria', 'Consignación a fondo de cesantías', 'Cheque', 'Efectivo'],
-  modulos: { linkPublico: true, precalificacion: true, entrevistas: true, pruebas: true, alertas: true, liquidaciones: true, desempeno: false, nomina: false }
+  modulos: { linkPublico: true, precalificacion: true, entrevistas: true, pruebas: true, alertas: true, liquidaciones: true, desempeno: false, nomina: true },
+  // Áreas de la empresa y su periodicidad de pago.
+  areasNomina: { 'Logística': 'Quincenal', 'Administración': 'Quincenal', 'Ventas': 'Mensual' },
+  // Parámetros legales de nómina (Colombia 2026). Revísalos cada año en Configuración.
+  parametrosNomina: {
+    anio: 2026, smmlv: 1750905, auxilioTransporte: 249095, uvt: 52374, horasSemanales: 42,
+    recargos: { HED: 25, HEN: 75, RN: 35, RDF: 90, HEDDF: 115, HENDF: 165, RNDF: 125 },
+    saludEmpleado: 4, pensionEmpleado: 4, saludEmpleador: 8.5, pensionEmpleador: 12, caja: 4, icbf: 3, sena: 2,
+    arl: { '1': 0.522, '2': 1.044, '3': 2.436, '4': 4.35, '5': 6.96 },
+    exoneracionArt114: true, incapacidadGeneralPct: 66.67, redondearRetencionA: 1000
+  }
 };
 
 let _config = null;
@@ -62,7 +72,12 @@ function config() {
   try {
     leerTodo('Configuracion').forEach(function (r) {
       if (!(r.Clave in c)) return;
-      try { const v = JSON.parse(r.Valor); c[r.Clave] = (r.Clave === 'modulos') ? Object.assign(c.modulos, v) : v; } catch (e) { /* valor dañado: usa el defecto */ }
+      try {
+        const v = JSON.parse(r.Valor);
+        if (r.Clave === 'modulos') c.modulos = Object.assign(c.modulos, v);
+        else if (r.Clave === 'parametrosNomina') c.parametrosNomina = Object.assign(c.parametrosNomina, v);
+        else c[r.Clave] = v;
+      } catch (e) { /* valor dañado: usa el defecto */ }
     });
   } catch (e) { /* hoja aún no creada */ }
   _config = c;
@@ -101,13 +116,24 @@ const HOJAS = {
   Usuarios: ['Usuario', 'Nombre', 'Correo', 'Rol', 'Salt', 'Hash', 'Activo', 'DebeCambiarClave', 'UltimoIngreso'],
   Bitacora: ['Fecha', 'Usuario', 'Accion', 'Cedula', 'Detalle'],
   Configuracion: ['Clave', 'Valor', 'Actualizado', 'ActualizadoPor'],
+  Empleados: ['Cedula', 'TipoDocumento', 'Nombres', 'Apellidos', 'Cargo', 'Area', 'Periodicidad', 'TipoContrato', 'FechaIngreso',
+    'FechaFinContrato', 'FechaRetiro', 'Estado', 'SalarioBase', 'SalarioIntegral', 'AuxilioTransporte', 'ClaseRiesgoARL', 'EPS', 'FondoPension',
+    'FondoCesantias', 'CajaCompensacion', 'Banco', 'TipoCuenta', 'NumeroCuenta', 'Correo', 'Telefono', 'Dependientes', 'MedicinaPrepagada',
+    'InteresesVivienda', 'AporteVoluntario', 'DiasVacacionesTomados', 'Actualizado', 'ActualizadoPor'],
+  Periodos: ['IdPeriodo', 'Grupo', 'Anio', 'Mes', 'Numero', 'FechaInicio', 'FechaFin', 'Estado', 'Empleados', 'TotalDevengado',
+    'TotalDeducciones', 'TotalNeto', 'TotalAportes', 'TotalProvisiones', 'LiquidadoPor', 'FechaLiquidacion', 'FechaPago'],
+  Novedades: ['IdNovedad', 'IdPeriodo', 'Cedula', 'Tipo', 'Cantidad', 'Valor', 'Observacion', 'RegistradoPor', 'Fecha'],
+  NominaDetalle: ['IdPeriodo', 'Cedula', 'Nombre', 'Area', 'Cargo', 'SalarioBase', 'DiasPeriodo', 'DiasTrabajados', 'Salario', 'AuxilioTransporte',
+    'HorasExtrasRecargos', 'Comisiones', 'Vacaciones', 'Incapacidades', 'OtrosSalariales', 'NoSalariales', 'TotalDevengado', 'IBC', 'Salud',
+    'Pension', 'FondoSolidaridad', 'RetencionFuente', 'OtrasDeducciones', 'TotalDeducciones', 'NetoPagar', 'SaludEmpleador', 'PensionEmpleador',
+    'ARL', 'CajaCompensacion', 'ICBF', 'SENA', 'Prima', 'Cesantias', 'InteresesCesantias', 'ProvisionVacaciones', 'Detalle', 'Banco', 'TipoCuenta', 'NumeroCuenta'],
   Liquidaciones: ['IdLiquidacion', 'Cedula', 'Nombre', 'Cargo', 'Tipo', 'Periodo', 'FechaIngreso', 'FechaRetiro', 'MotivoRetiro',
     'SalarioBase', 'Valor', 'FechaLimitePago', 'Estado', 'FechaPago', 'ValorPagado', 'MedioPago', 'SoporteURL', 'Observaciones',
     'RegistradoPor', 'Actualizado', 'ActualizadoPor']
 };
 
 // Columnas que deben guardarse como texto (evita que Sheets borre ceros o convierta números).
-const COLUMNAS_TEXTO = ['Cedula', 'Telefono', 'IdPostulacion', 'IdPrueba', 'IdAlerta', 'IdEntrevista', 'EventoId', 'IdLiquidacion', 'IdVacante', 'Usuario', 'Salt', 'Hash'];
+const COLUMNAS_TEXTO = ['Cedula', 'Telefono', 'IdPostulacion', 'IdPrueba', 'IdAlerta', 'IdEntrevista', 'EventoId', 'IdLiquidacion', 'IdPeriodo', 'IdNovedad', 'NumeroCuenta', 'IdVacante', 'Usuario', 'Salt', 'Hash'];
 
 // ───────────────────────────── Instalación ─────────────────────────────
 
@@ -269,7 +295,7 @@ function configCliente() {
   const c = config();
   return { conceptos: CONCEPTOS, etapas: etapas(), categoriasRechazo: c.categoriasRechazo, nivelesAlerta: NIVELES_ALERTA, roles: ROLES, nivelesEstudio: c.nivelesEstudio,
     fuentes: c.fuentes, modalidades: c.modalidadesEntrevista, areasExtra: c.areasCompetenciaExtra, mensajeWhatsApp: c.mensajeWhatsApp,
-    modulos: c.modulos, empresa: c.nombreEmpresa, ajustes: c, terminosProhibidos: TERMINOS_PROHIBIDOS, tiposLiquidacion: c.tiposLiquidacion, mediosPago: c.mediosPago, etapasFijas: ETAPAS_INICIO.concat(ETAPAS_FIN),
+    modulos: c.modulos, empresa: c.nombreEmpresa, ajustes: c, areasNomina: c.areasNomina, parametrosNomina: c.parametrosNomina, tiposNovedad: TIPOS_NOVEDAD, terminosProhibidos: TERMINOS_PROHIBIDOS, tiposLiquidacion: c.tiposLiquidacion, mediosPago: c.mediosPago, etapasFijas: ETAPAS_INICIO.concat(ETAPAS_FIN),
     urlPublica: ScriptApp.getService().getUrl() + '?p=postular', maxMb: MAX_ARCHIVO_MB };
 }
 
@@ -512,7 +538,8 @@ function guardarConfiguracion(token, nueva) {
       mensajeWhatsApp: String(nueva.mensajeWhatsApp || CONFIG_DEFECTO.mensajeWhatsApp),
       tiposLiquidacion: limpiaLista(nueva.tiposLiquidacion).length ? limpiaLista(nueva.tiposLiquidacion) : CONFIG_DEFECTO.tiposLiquidacion,
       mediosPago: limpiaLista(nueva.mediosPago).length ? limpiaLista(nueva.mediosPago) : CONFIG_DEFECTO.mediosPago,
-      modulos: Object.keys(CONFIG_DEFECTO.modulos).reduce(function (m, k) { m[k] = !!(nueva.modulos || {})[k]; return m; }, {})
+      modulos: Object.keys(CONFIG_DEFECTO.modulos).reduce(function (m, k) { m[k] = !!(nueva.modulos || {})[k]; return m; }, {}),
+      areasNomina: config().areasNomina, parametrosNomina: config().parametrosNomina
     };
     if (!valores.categoriasRechazo.length) throw new Error('Debe existir al menos una categoría de rechazo.');
     if (!valores.nivelesEstudio.length) throw new Error('Debe existir al menos un nivel de estudios.');
@@ -615,11 +642,11 @@ function guardarLiquidacion(token, d) {
     if (!cedula) throw new Error('Indica el documento del trabajador.');
     if (!String(d.Nombre || '').trim()) throw new Error('Indica el nombre del trabajador.');
     if (config().tiposLiquidacion.indexOf(d.Tipo) < 0) throw new Error('Selecciona el tipo de liquidación.');
-    const valor = Number(String(d.Valor || '').replace(/[^\d.]/g, ''));
+    const valor = numeroCO(d.Valor);
     if (!valor) throw new Error('Indica el valor a pagar.');
     if (!d.FechaLimitePago) throw new Error('Indica la fecha límite de pago.');
     const fila = { Cedula: cedula, Nombre: titulo(d.Nombre), Cargo: d.Cargo || '', Tipo: d.Tipo, Periodo: d.Periodo || '', FechaIngreso: d.FechaIngreso || '',
-      FechaRetiro: d.FechaRetiro || '', MotivoRetiro: d.MotivoRetiro || '', SalarioBase: Number(String(d.SalarioBase || '').replace(/[^\d.]/g, '')) || '',
+      FechaRetiro: d.FechaRetiro || '', MotivoRetiro: d.MotivoRetiro || '', SalarioBase: numeroCO(d.SalarioBase) || '',
       Valor: valor, FechaLimitePago: d.FechaLimitePago, Observaciones: d.Observaciones || '', Actualizado: new Date(), ActualizadoPor: s.usuario };
     if (d.IdLiquidacion) {
       const ex = leerTodo('Liquidaciones').filter(function (x) { return x.IdLiquidacion === d.IdLiquidacion; })[0];
@@ -642,7 +669,7 @@ function registrarPagoLiquidacion(token, id, pago) {
     const l = leerTodo('Liquidaciones').filter(function (x) { return x.IdLiquidacion === id; })[0];
     if (!l) throw new Error('No se encontró la liquidación.');
     if (l.Estado === 'Pagada') throw new Error('Esta liquidación ya está pagada.');
-    const monto = Number(String(pago.valor || '').replace(/[^\d.]/g, ''));
+    const monto = numeroCO(pago.valor);
     if (!monto) throw new Error('Indica el valor pagado.');
     if (!pago.fecha) throw new Error('Indica la fecha del pago.');
     const total = (Number(l.ValorPagado) || 0) + monto;
@@ -901,6 +928,515 @@ function fechaImportada(v) {
   m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
   if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
   return '';
+}
+
+// ───────────────────────────── NÓMINA ─────────────────────────────
+// Cálculos según la legislación colombiana con base de 30 días por mes. Los porcentajes y valores salen de
+// config().parametrosNomina, editables por el Jefe de RR.HH. Validar con el contador antes del primer pago.
+
+const TIPOS_NOVEDAD = {
+  HED: { n: 'Hora extra diurna', u: 'horas', g: 'horas' }, HEN: { n: 'Hora extra nocturna', u: 'horas', g: 'horas' },
+  HEDDF: { n: 'Hora extra diurna dominical/festiva', u: 'horas', g: 'horas' }, HENDF: { n: 'Hora extra nocturna dominical/festiva', u: 'horas', g: 'horas' },
+  RN: { n: 'Recargo nocturno (7 p. m. a 6 a. m.)', u: 'horas', g: 'horas' }, RDF: { n: 'Recargo dominical/festivo', u: 'horas', g: 'horas' },
+  RNDF: { n: 'Recargo nocturno dominical/festivo', u: 'horas', g: 'horas' },
+  INC_EG: { n: 'Incapacidad enfermedad general', u: 'días', g: 'dias' }, INC_AT: { n: 'Incapacidad accidente o enfermedad laboral', u: 'días', g: 'dias' },
+  LIC_REM: { n: 'Licencia remunerada (luto, calamidad, maternidad/paternidad)', u: 'días', g: 'dias' },
+  LIC_NR: { n: 'Licencia no remunerada', u: 'días', g: 'dias' }, AUSENCIA: { n: 'Ausencia injustificada / suspensión', u: 'días', g: 'dias' },
+  VACACIONES: { n: 'Vacaciones disfrutadas (días del periodo)', u: 'días', g: 'dias' },
+  COMISION: { n: 'Comisiones (salarial)', u: '$', g: 'valor' }, BONO_SAL: { n: 'Bonificación salarial', u: '$', g: 'valor' },
+  BONO_NS: { n: 'Bonificación no salarial', u: '$', g: 'valor' }, AUX_NS: { n: 'Auxilio no salarial (alimentación, rodamiento…)', u: '$', g: 'valor' },
+  PRESTAMO: { n: 'Descuento préstamo / anticipo', u: '$', g: 'valor' }, LIBRANZA: { n: 'Libranza', u: '$', g: 'valor' },
+  EMBARGO: { n: 'Embargo judicial', u: '$', g: 'valor' }, OTRA_DED: { n: 'Otra deducción', u: '$', g: 'valor' }
+};
+
+function pn() { return config().parametrosNomina; }
+
+/** Convierte "1.250.000", "$ 1,250,000", "7,5" o "7.5" a número. */
+function numeroCO(v) {
+  if (typeof v === 'number') return v;
+  let t = String(v || '').replace(/[^\d.,-]/g, '');
+  if (!t) return 0;
+  const p = t.lastIndexOf('.'), c = t.lastIndexOf(',');
+  if (p >= 0 && c >= 0) t = p > c ? t.replace(/,/g, '') : t.replace(/\./g, '').replace(',', '.');
+  else if (c >= 0) t = /,\d{3}$/.test(t) && t.split(',').length > 1 && !/,\d{1,2}$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+  else if (p >= 0 && /\.\d{3}$/.test(t)) t = t.replace(/\./g, '');
+  return Number(t) || 0;
+}
+function redondear(v) { return Math.round(Number(v) || 0); }
+
+/** Día en base 360 (cada mes de 30 días). */
+function dia30(fechaTxt) {
+  const f = String(fechaTxt).slice(0, 10).split('-').map(Number);
+  const ultimoFeb = f[1] === 2 && f[2] >= 28 && new Date(f[0], 2, 0).getDate() === f[2];
+  return { y: f[0], m: f[1], d: ultimoFeb ? 30 : Math.min(f[2], 30) };
+}
+function dias360(desde, hasta) {
+  const a = dia30(desde), b = dia30(hasta);
+  return Math.max(0, (b.y - a.y) * 360 + (b.m - a.m) * 30 + (b.d - a.d) + 1);
+}
+
+function idPeriodo(grupo, anio, mes, numero) {
+  return grupo === 'Mensual' ? 'M-' + anio + '-' + ('0' + mes).slice(-2) : 'Q-' + anio + '-' + ('0' + mes).slice(-2) + '-' + numero;
+}
+
+function rangoPeriodo(grupo, anio, mes, numero) {
+  const ultimo = new Date(anio, mes, 0).getDate();
+  const mm = ('0' + mes).slice(-2);
+  if (grupo === 'Mensual') return { ini: anio + '-' + mm + '-01', fin: anio + '-' + mm + '-' + ultimo, dIni: 1, dFin: 30 };
+  return Number(numero) === 1 ? { ini: anio + '-' + mm + '-01', fin: anio + '-' + mm + '-15', dIni: 1, dFin: 15 }
+    : { ini: anio + '-' + mm + '-16', fin: anio + '-' + mm + '-' + ultimo, dIni: 16, dFin: 30 };
+}
+
+// ─── Empleados ───
+
+function listarEmpleados(token) {
+  return conSesion(token, TODOS, function () {
+    exigirModulo('nomina', 'Nómina');
+    return leerTodo('Empleados').map(limpiar);
+  });
+}
+
+function guardarEmpleado(token, e) {
+  return conSesion(token, TODOS, function (s) {
+    exigirModulo('nomina', 'Nómina');
+    const r = guardarEmpleadoInterno(e, s);
+    bitacora(s.usuario, (r.nuevo ? 'Creó' : 'Editó') + ' empleado', r.cedula, '');
+    return leerTodo('Empleados').map(limpiar);
+  });
+}
+
+function guardarEmpleadoInterno(e, s) {
+  const cedula = normalizarCedula(e.Cedula);
+  if (!cedula) throw new Error('Documento obligatorio.');
+  if (!String(e.Nombres || '').trim()) throw new Error('Nombre obligatorio (fila ' + (e._fila || '') + ').');
+  const salario = numeroCO(e.SalarioBase);
+  if (!salario) throw new Error('Salario base obligatorio para ' + cedula + '.');
+  const area = String(e.Area || '').trim();
+  const areas = config().areasNomina;
+  const integral = esAfirmativo(e.SalarioIntegral) || e.SalarioIntegral === 'SI';
+  const p = pn();
+  if (salario < p.smmlv && !/aprendiz/i.test(e.TipoContrato || '')) throw new Error('El salario de ' + cedula + ' es menor al salario mínimo vigente.');
+  if (integral && salario < p.smmlv * 13) throw new Error('El salario integral de ' + cedula + ' debe ser al menos 13 salarios mínimos (10 + 30% de factor prestacional).');
+  const fila = {
+    Cedula: cedula, TipoDocumento: e.TipoDocumento || 'CC', Nombres: titulo(e.Nombres), Apellidos: titulo(e.Apellidos || ''), Cargo: e.Cargo || '',
+    Area: area, Periodicidad: e.Periodicidad || areas[area] || 'Mensual', TipoContrato: e.TipoContrato || 'Término indefinido',
+    FechaIngreso: fechaImportada(e.FechaIngreso) || '', FechaFinContrato: fechaImportada(e.FechaFinContrato) || '', FechaRetiro: fechaImportada(e.FechaRetiro) || '',
+    Estado: e.Estado || (e.FechaRetiro ? 'Retirado' : 'Activo'), SalarioBase: salario, SalarioIntegral: integral ? 'SI' : 'NO',
+    AuxilioTransporte: e.AuxilioTransporte === 'No' ? 'No' : 'Automático', ClaseRiesgoARL: String(e.ClaseRiesgoARL || '1').replace(/\D/g, '') || '1',
+    EPS: e.EPS || '', FondoPension: e.FondoPension || '', FondoCesantias: e.FondoCesantias || '', CajaCompensacion: e.CajaCompensacion || '',
+    Banco: e.Banco || '', TipoCuenta: e.TipoCuenta || '', NumeroCuenta: String(e.NumeroCuenta || '').replace(/\s/g, ''), Correo: e.Correo || '',
+    Telefono: String(e.Telefono || '').replace(/[^\d+]/g, ''), Dependientes: esAfirmativo(e.Dependientes) || e.Dependientes === 'SI' ? 'SI' : 'NO',
+    MedicinaPrepagada: numeroCO(e.MedicinaPrepagada) || '', InteresesVivienda: numeroCO(e.InteresesVivienda) || '', AporteVoluntario: numeroCO(e.AporteVoluntario) || '',
+    DiasVacacionesTomados: Number(e.DiasVacacionesTomados) || 0, Actualizado: new Date(), ActualizadoPor: s.usuario
+  };
+  if (!fila.FechaIngreso) throw new Error('Fecha de ingreso obligatoria para ' + cedula + '.');
+  const ex = leerTodo('Empleados').filter(function (x) { return x.Cedula === cedula; })[0];
+  if (ex) actualizar('Empleados', ex._fila, fila); else agregar('Empleados', fila);
+  return { cedula: cedula, nuevo: !ex };
+}
+
+function importarEmpleados(token, filas) {
+  return conSesion(token, TODOS, function (s) {
+    exigirModulo('nomina', 'Nómina');
+    const res = { ok: 0, errores: [] };
+    (filas || []).slice(0, 500).forEach(function (f) {
+      try { guardarEmpleadoInterno(f, s); res.ok++; } catch (e) { res.errores.push({ fila: f._fila, error: e.message }); }
+    });
+    bitacora(s.usuario, 'Importó empleados', '', res.ok + ' ok, ' + res.errores.length + ' errores');
+    return res;
+  });
+}
+
+/** Datos del candidato aprobado para precargar el formulario de empleado. */
+function empleadoDesdeCandidato(token, cedula) {
+  return conSesion(token, TODOS, function () {
+    const c = buscarCandidato(normalizarCedula(cedula));
+    if (!c) throw new Error('Candidato no encontrado.');
+    const ultima = leerTodo('Postulaciones').filter(function (p) { return p.Cedula === c.Cedula; }).pop();
+    return { Cedula: c.Cedula, TipoDocumento: c.TipoDocumento, Nombres: c.Nombres, Apellidos: c.Apellidos, Correo: c.Correo, Telefono: c.Telefono,
+      Cargo: ultima ? ultima.Vacante : '', FechaIngreso: hoyTexto() };
+  });
+}
+
+// ─── Periodos y novedades ───
+
+function listarPeriodos(token) {
+  return conSesion(token, TODOS, function () {
+    exigirModulo('nomina', 'Nómina');
+    return leerTodo('Periodos').map(limpiar).sort(function (a, b) { return String(a.FechaInicio) < String(b.FechaInicio) ? 1 : -1; });
+  });
+}
+
+function crearPeriodo(token, grupo, anio, mes, numero) {
+  return conSesion(token, TODOS, function (s) {
+    exigirModulo('nomina', 'Nómina');
+    if (['Quincenal', 'Mensual'].indexOf(grupo) < 0) throw new Error('Grupo no válido.');
+    anio = Number(anio); mes = Number(mes); numero = grupo === 'Mensual' ? 0 : Number(numero);
+    if (!anio || mes < 1 || mes > 12 || (grupo === 'Quincenal' && [1, 2].indexOf(numero) < 0)) throw new Error('Periodo no válido.');
+    const id = idPeriodo(grupo, anio, mes, numero);
+    if (leerTodo('Periodos').some(function (p) { return p.IdPeriodo === id; })) throw new Error('El periodo ' + id + ' ya existe.');
+    const r = rangoPeriodo(grupo, anio, mes, numero);
+    agregar('Periodos', { IdPeriodo: id, Grupo: grupo, Anio: anio, Mes: mes, Numero: numero, FechaInicio: r.ini, FechaFin: r.fin, Estado: 'Borrador' });
+    bitacora(s.usuario, 'Creó periodo de nómina', '', id);
+    return id;
+  });
+}
+
+function periodoPorId(id) {
+  const p = leerTodo('Periodos').filter(function (x) { return x.IdPeriodo === id; })[0];
+  if (!p) throw new Error('Periodo no encontrado.');
+  return p;
+}
+
+function empleadosDelPeriodo(p) {
+  const fin = String(p.FechaFin).slice(0, 10), ini = String(p.FechaInicio).slice(0, 10);
+  return leerTodo('Empleados').filter(function (e) {
+    return e.Periodicidad === p.Grupo && String(e.FechaIngreso).slice(0, 10) <= fin && (!e.FechaRetiro || String(e.FechaRetiro).slice(0, 10) >= ini);
+  });
+}
+
+function obtenerPeriodo(token, id) {
+  return conSesion(token, TODOS, function () {
+    exigirModulo('nomina', 'Nómina');
+    const p = periodoPorId(id);
+    return { periodo: limpiar(p), empleados: empleadosDelPeriodo(p).map(limpiar),
+      novedades: leerTodo('Novedades').filter(function (n) { return n.IdPeriodo === id; }).map(limpiar),
+      detalle: leerTodo('NominaDetalle').filter(function (d) { return d.IdPeriodo === id; }).map(limpiar) };
+  });
+}
+
+function exigirBorrador(p) { if (p.Estado === 'Pagado') throw new Error('El periodo ya está pagado; el Jefe de RR.HH. debe reabrirlo para hacer cambios.'); }
+
+function guardarNovedad(token, id, n) {
+  return conSesion(token, TODOS, function (s) {
+    const p = periodoPorId(id); exigirBorrador(p);
+    if (!TIPOS_NOVEDAD[n.Tipo]) throw new Error('Tipo de novedad no válido.');
+    const ced = normalizarCedula(n.Cedula);
+    if (!leerTodo('Empleados').some(function (e) { return e.Cedula === ced; })) throw new Error('El documento ' + ced + ' no está en Empleados.');
+    const t = TIPOS_NOVEDAD[n.Tipo];
+    const cantidad = numeroCO(n.Cantidad), valor = numeroCO(n.Valor);
+    if (t.g !== 'valor' && !cantidad) throw new Error('Indica la cantidad de ' + t.u + '.');
+    if (t.g === 'valor' && !valor) throw new Error('Indica el valor.');
+    agregar('Novedades', { IdNovedad: nuevoId('NOV'), IdPeriodo: id, Cedula: ced, Tipo: n.Tipo, Cantidad: t.g === 'valor' ? '' : cantidad, Valor: t.g === 'valor' ? valor : '',
+      Observacion: n.Observacion || '', RegistradoPor: s.usuario, Fecha: new Date() });
+    if (p.Estado === 'Liquidado') actualizar('Periodos', p._fila, { Estado: 'Borrador' });
+    return true;
+  });
+}
+
+function eliminarNovedad(token, idNovedad) {
+  return conSesion(token, TODOS, function (s) {
+    const n = leerTodo('Novedades').filter(function (x) { return x.IdNovedad === idNovedad; })[0];
+    if (!n) throw new Error('Novedad no encontrada.');
+    const p = periodoPorId(n.IdPeriodo); exigirBorrador(p);
+    hoja('Novedades').deleteRow(n._fila);
+    if (p.Estado === 'Liquidado') actualizar('Periodos', p._fila, { Estado: 'Borrador' });
+    return true;
+  });
+}
+
+/** Carga masiva de novedades (horas extra, comisiones, incapacidades…) desde Excel. */
+function importarNovedades(token, id, filas) {
+  return conSesion(token, TODOS, function (s) {
+    const p = periodoPorId(id); exigirBorrador(p);
+    const emp = indexar(leerTodo('Empleados'), 'Cedula');
+    const nuevas = [], errores = [];
+    (filas || []).forEach(function (f) {
+      const ced = normalizarCedula(f.cedula);
+      if (!emp[ced]) { errores.push({ fila: f._fila, error: 'Documento ' + (ced || '(vacío)') + ' no está en Empleados' }); return; }
+      Object.keys(TIPOS_NOVEDAD).forEach(function (tipo) {
+        if (f[tipo] === undefined || f[tipo] === '') return;
+        const t = TIPOS_NOVEDAD[tipo], num = numeroCO(f[tipo]);
+        if (!num) return;
+        nuevas.push({ IdNovedad: nuevoId('NOV'), IdPeriodo: id, Cedula: ced, Tipo: tipo, Cantidad: t.g === 'valor' ? '' : num, Valor: t.g === 'valor' ? num : '',
+          Observacion: 'Importado', RegistradoPor: s.usuario, Fecha: new Date() });
+      });
+    });
+    agregarVarios('Novedades', nuevas);
+    if (p.Estado === 'Liquidado') actualizar('Periodos', p._fila, { Estado: 'Borrador' });
+    bitacora(s.usuario, 'Importó novedades', '', id + ': ' + nuevas.length);
+    return { novedades: nuevas.length, errores: errores };
+  });
+}
+
+// ─── Liquidación del periodo ───
+
+function liquidarPeriodo(token, id) {
+  return conSesion(token, TODOS, function (s) {
+    exigirModulo('nomina', 'Nómina');
+    const lock = LockService.getScriptLock(); lock.waitLock(30000);
+    try {
+      const p = periodoPorId(id); exigirBorrador(p);
+      const empleados = empleadosDelPeriodo(p);
+      if (!empleados.length) throw new Error('No hay empleados activos con periodicidad ' + p.Grupo + ' en este periodo.');
+      const novs = leerTodo('Novedades').filter(function (n) { return n.IdPeriodo === id; });
+      // Para la retención en la fuente de la 2.ª quincena se suma lo pagado en la 1.ª quincena del mes.
+      const previo = {};
+      if (p.Grupo === 'Quincenal' && Number(p.Numero) === 2) {
+        leerTodo('NominaDetalle').filter(function (d) { return d.IdPeriodo === idPeriodo('Quincenal', p.Anio, p.Mes, 1); })
+          .forEach(function (d) { previo[d.Cedula] = d; });
+      }
+      const filas = empleados.map(function (e) {
+        return calcularNominaEmpleado(e, p, novs.filter(function (n) { return n.Cedula === e.Cedula; }), previo[e.Cedula]);
+      });
+      borrarFilasDonde('NominaDetalle', 'IdPeriodo', id);
+      agregarVarios('NominaDetalle', filas);
+      const sum = function (k) { return filas.reduce(function (t, f) { return t + (Number(f[k]) || 0); }, 0); };
+      actualizar('Periodos', p._fila, { Estado: 'Liquidado', Empleados: filas.length, TotalDevengado: sum('TotalDevengado'), TotalDeducciones: sum('TotalDeducciones'),
+        TotalNeto: sum('NetoPagar'), TotalAportes: ['SaludEmpleador', 'PensionEmpleador', 'ARL', 'CajaCompensacion', 'ICBF', 'SENA'].reduce(function (t, k) { return t + sum(k); }, 0),
+        TotalProvisiones: ['Prima', 'Cesantias', 'InteresesCesantias', 'ProvisionVacaciones'].reduce(function (t, k) { return t + sum(k); }, 0),
+        LiquidadoPor: s.usuario, FechaLiquidacion: new Date() });
+      bitacora(s.usuario, 'Liquidó nómina', '', id + ' · ' + filas.length + ' empleados · neto ' + sum('NetoPagar'));
+      return true;
+    } finally { lock.releaseLock(); }
+  });
+}
+
+function calcularNominaEmpleado(e, p, novs, previo) {
+  const P = pn(), smmlv = P.smmlv, R = P.recargos;
+  const r = rangoPeriodo(p.Grupo, p.Anio, p.Mes, p.Numero);
+  const diasGrupo = r.dFin - r.dIni + 1;
+  // Días del periodo dentro del contrato (ingreso o retiro a mitad de periodo).
+  const ing = dia30(e.FechaIngreso), mesP = Number(p.Mes), anioP = Number(p.Anio);
+  let dIni = r.dIni, dFin = r.dFin;
+  if (ing.y === anioP && ing.m === mesP) dIni = Math.max(dIni, ing.d);
+  if (e.FechaRetiro) { const ret = dia30(e.FechaRetiro); if (ret.y === anioP && ret.m === mesP) dFin = Math.min(dFin, ret.d); }
+  const diasContrato = Math.max(0, dFin - dIni + 1);
+
+  const cant = function (t) { return novs.filter(function (n) { return n.Tipo === t; }).reduce(function (a, n) { return a + (Number(n.Cantidad) || 0); }, 0); };
+  const val = function (t) { return novs.filter(function (n) { return n.Tipo === t; }).reduce(function (a, n) { return a + (Number(n.Valor) || 0); }, 0); };
+  const incEG = cant('INC_EG'), incAT = cant('INC_AT'), licRem = cant('LIC_REM'), licNR = cant('LIC_NR'), aus = cant('AUSENCIA'), vac = cant('VACACIONES');
+  const diasTrabajados = Math.max(0, diasContrato - incEG - incAT - licNR - aus - vac);   // incluye licencia remunerada
+  const salarioBase = Number(e.SalarioBase), integral = e.SalarioIntegral === 'SI';
+  const diario = salarioBase / 30;
+
+  const salario = diario * diasTrabajados;
+  const vacaciones = diario * vac;
+  const incapacidades = Math.max(diario * P.incapacidadGeneralPct / 100, smmlv / 30) * incEG + diario * incAT;
+  const valorHora = salarioBase / (P.horasSemanales / 6 * 30);
+  const detalleHoras = {};
+  let horas = 0;
+  ['HED', 'HEN', 'HEDDF', 'HENDF'].forEach(function (t) { const h = cant(t); if (h) { const v = valorHora * h * (1 + R[t] / 100); detalleHoras[t] = redondear(v); horas += v; } });
+  ['RN', 'RDF', 'RNDF'].forEach(function (t) { const h = cant(t); if (h) { const v = valorHora * h * R[t] / 100; detalleHoras[t] = redondear(v); horas += v; } });
+  const comisiones = val('COMISION'), bonoSal = val('BONO_SAL');
+  const noSalariales = val('BONO_NS') + val('AUX_NS');
+  const aplicaAux = !integral && e.AuxilioTransporte !== 'No' && salarioBase <= 2 * smmlv;
+  const auxilio = aplicaAux ? P.auxilioTransporte / 30 * Math.max(0, diasTrabajados - licRem) : 0;
+
+  const salariales = salario + vacaciones + incapacidades + horas + comisiones + bonoSal;
+  const totalDevengado = salariales + auxilio + noSalariales;
+
+  // IBC: salario integral al 70 %; pagos no salariales por encima del 40 % del total suman (Ley 1393 de 2010, art. 30).
+  let ibc = integral ? salariales * 0.7 : salariales;
+  const exceso40 = Math.max(0, noSalariales - 0.4 * (salariales + noSalariales));
+  ibc += exceso40;
+  const diasCotizacion = Math.max(0, diasContrato - licNR - aus);
+  ibc = Math.min(Math.max(ibc, smmlv / 30 * diasCotizacion), 25 * smmlv / 30 * diasCotizacion);
+  ibc = Math.ceil(ibc);
+  const ibcMensual = diasGrupo ? ibc * 30 / diasGrupo : ibc;
+
+  const salud = ibc * P.saludEmpleado / 100, pension = ibc * P.pensionEmpleado / 100;
+  const tsmlv = ibcMensual / smmlv;
+  const fspPct = tsmlv < 4 ? 0 : tsmlv < 16 ? 1 : tsmlv < 17 ? 1.2 : tsmlv < 18 ? 1.4 : tsmlv < 19 ? 1.6 : tsmlv < 20 ? 1.8 : 2;
+  const fsp = ibc * fspPct / 100;
+
+  // Retención en la fuente (procedimiento 1). En quincenal se calcula en la 2.ª quincena con el total del mes.
+  let retencion = 0, detalleRet = '';
+  const calcularRet = p.Grupo === 'Mensual' || Number(p.Numero) === 2;
+  if (calcularRet) {
+    const ingresos = salariales + noSalariales + (previo ? Number(previo.TotalDevengado) - Number(previo.AuxilioTransporte) : 0);
+    const aportes = salud + pension + fsp + (previo ? Number(previo.Salud) + Number(previo.Pension) + Number(previo.FondoSolidaridad) : 0);
+    const rr = retencionProcedimiento1(ingresos, aportes, e, P);
+    retencion = Math.max(0, rr.valor - (previo ? Number(previo.RetencionFuente) || 0 : 0));
+    detalleRet = rr.detalle;
+  }
+  const otrasDed = val('PRESTAMO') + val('LIBRANZA') + val('EMBARGO') + val('OTRA_DED');
+  const totalDed = salud + pension + fsp + retencion + otrasDed;
+
+  // Aportes del empleador
+  const exonerado = P.exoneracionArt114 && !integral && ibcMensual < 10 * smmlv;
+  const ibcArl = Math.max(0, ibc - (incapacidades + vacaciones) * (integral ? 0.7 : 1));
+  const aportes = {
+    SaludEmpleador: exonerado ? 0 : ibc * P.saludEmpleador / 100, PensionEmpleador: ibc * P.pensionEmpleador / 100,
+    ARL: ibcArl * (P.arl[String(e.ClaseRiesgoARL || '1')] || P.arl['1']) / 100,
+    CajaCompensacion: (integral ? salariales * 0.7 : salariales) * P.caja / 100,
+    ICBF: exonerado ? 0 : ibc * P.icbf / 100, SENA: exonerado ? 0 : ibc * P.sena / 100
+  };
+  // Provisiones de prestaciones sociales (el salario integral solo provisiona vacaciones).
+  const basePrest = salariales + auxilio;
+  const prov = {
+    Prima: integral ? 0 : basePrest * 8.33 / 100, Cesantias: integral ? 0 : basePrest * 8.33 / 100,
+    InteresesCesantias: integral ? 0 : basePrest * 8.33 / 100 * 0.12, ProvisionVacaciones: (salarioBase / 30 * diasContrato) * 4.17 / 100
+  };
+  const detalle = { valorHora: Math.round(valorHora), horas: detalleHoras, novedadesDias: { incEG: incEG, incAT: incAT, licRem: licRem, licNR: licNR, aus: aus, vac: vac },
+    noSalariales: { BONO_NS: val('BONO_NS'), AUX_NS: val('AUX_NS') }, deducciones: { PRESTAMO: val('PRESTAMO'), LIBRANZA: val('LIBRANZA'), EMBARGO: val('EMBARGO'), OTRA_DED: val('OTRA_DED') },
+    fspPct: fspPct, exonerado: exonerado, exceso40: Math.round(exceso40), retencion: detalleRet, diasContrato: diasContrato };
+  const fila = {
+    IdPeriodo: p.IdPeriodo, Cedula: e.Cedula, Nombre: e.Nombres + ' ' + e.Apellidos, Area: e.Area, Cargo: e.Cargo, SalarioBase: salarioBase,
+    DiasPeriodo: diasContrato, DiasTrabajados: diasTrabajados, Salario: salario, AuxilioTransporte: auxilio, HorasExtrasRecargos: horas, Comisiones: comisiones,
+    Vacaciones: vacaciones, Incapacidades: incapacidades, OtrosSalariales: bonoSal, NoSalariales: noSalariales, TotalDevengado: totalDevengado, IBC: ibc,
+    Salud: salud, Pension: pension, FondoSolidaridad: fsp, RetencionFuente: retencion, OtrasDeducciones: otrasDed, TotalDeducciones: totalDed,
+    NetoPagar: totalDevengado - totalDed, Detalle: JSON.stringify(detalle), Banco: e.Banco, TipoCuenta: e.TipoCuenta, NumeroCuenta: e.NumeroCuenta
+  };
+  Object.keys(aportes).forEach(function (k) { fila[k] = aportes[k]; });
+  Object.keys(prov).forEach(function (k) { fila[k] = prov[k]; });
+  ['Salario', 'AuxilioTransporte', 'HorasExtrasRecargos', 'Comisiones', 'Vacaciones', 'Incapacidades', 'OtrosSalariales', 'NoSalariales', 'Salud', 'Pension',
+    'FondoSolidaridad', 'OtrasDeducciones', 'SaludEmpleador', 'PensionEmpleador', 'ARL', 'CajaCompensacion', 'ICBF', 'SENA', 'Prima', 'Cesantias',
+    'InteresesCesantias', 'ProvisionVacaciones'].forEach(function (k) { fila[k] = redondear(fila[k]); });
+  fila.TotalDevengado = fila.Salario + fila.AuxilioTransporte + fila.HorasExtrasRecargos + fila.Comisiones + fila.Vacaciones + fila.Incapacidades + fila.OtrosSalariales + fila.NoSalariales;
+  fila.TotalDeducciones = fila.Salud + fila.Pension + fila.FondoSolidaridad + fila.RetencionFuente + fila.OtrasDeducciones;
+  fila.NetoPagar = fila.TotalDevengado - fila.TotalDeducciones;
+  return fila;
+}
+
+/** Retención en la fuente, procedimiento 1 (art. 383 E.T.), valores mensuales. Estimado: validar con el contador. */
+function retencionProcedimiento1(ingresos, aportesObligatorios, e, P) {
+  const uvt = P.uvt;
+  const sub1 = Math.max(0, ingresos - aportesObligatorios);
+  const dep = e.Dependientes === 'SI' ? Math.min(0.1 * ingresos, 32 * uvt) : 0;
+  const prep = Math.min(Number(e.MedicinaPrepagada) || 0, 16 * uvt);
+  const viv = Math.min(Number(e.InteresesVivienda) || 0, 100 * uvt);
+  const vol = Math.min(Number(e.AporteVoluntario) || 0, 0.3 * ingresos);
+  const deducciones = dep + prep + viv, exentas = vol;
+  const exenta25 = Math.min(0.25 * Math.max(0, sub1 - deducciones - exentas), 790 * uvt / 12);
+  const beneficios = Math.min(deducciones + exentas + exenta25, 0.4 * sub1, 1340 * uvt / 12);
+  const base = Math.max(0, sub1 - beneficios), b = base / uvt;
+  let impUvt = 0;
+  if (b > 2300) impUvt = (b - 2300) * 0.39 + 770;
+  else if (b > 945) impUvt = (b - 945) * 0.37 + 268;
+  else if (b > 640) impUvt = (b - 640) * 0.35 + 162;
+  else if (b > 360) impUvt = (b - 360) * 0.33 + 69;
+  else if (b > 150) impUvt = (b - 150) * 0.28 + 10;
+  else if (b > 95) impUvt = (b - 95) * 0.19;
+  const redo = Number(P.redondearRetencionA) || 1;
+  const valor = Math.round(impUvt * uvt / redo) * redo;
+  return { valor: valor, detalle: 'Base gravable ' + Math.round(base) + ' (' + b.toFixed(1) + ' UVT)' + (valor ? '' : ' · por debajo de 95 UVT, sin retención') };
+}
+
+function cambiarEstadoPeriodo(token, id, estado, fechaPago) {
+  return conSesion(token, [ROLES.JEFE], function (s) {
+    const p = periodoPorId(id);
+    if (estado === 'Pagado') {
+      if (p.Estado !== 'Liquidado') throw new Error('Primero liquida el periodo.');
+      actualizar('Periodos', p._fila, { Estado: 'Pagado', FechaPago: fechaPago || hoyTexto() });
+    } else if (estado === 'Borrador') actualizar('Periodos', p._fila, { Estado: 'Borrador', FechaPago: '' });
+    else throw new Error('Estado no válido.');
+    bitacora(s.usuario, 'Periodo ' + id + ' → ' + estado, '', '');
+    return true;
+  });
+}
+
+// ─── Liquidación definitiva de contrato ───
+
+function calcularLiquidacionDefinitiva(token, cedula, d) {
+  return conSesion(token, TODOS, function () { return liquidacionDefinitiva(normalizarCedula(cedula), d); });
+}
+
+function liquidacionDefinitiva(cedula, d) {
+  const e = leerTodo('Empleados').filter(function (x) { return x.Cedula === cedula; })[0];
+  if (!e) throw new Error('Empleado no encontrado.');
+  const P = pn();
+  const retiro = fechaImportada(d.fechaRetiro);
+  if (!retiro) throw new Error('Indica la fecha de retiro.');
+  const ingreso = String(e.FechaIngreso).slice(0, 10);
+  if (retiro < ingreso) throw new Error('La fecha de retiro es anterior al ingreso.');
+  const integral = e.SalarioIntegral === 'SI';
+  const salario = numeroCO(d.salarioBase) || Number(e.SalarioBase);
+  // Promedio de lo variable (comisiones, horas extra) de los últimos 12 meses de nómina liquidada.
+  const anioAtras = (Number(retiro.slice(0, 4)) - 1) + retiro.slice(4);
+  const det = leerTodo('NominaDetalle').filter(function (x) { return x.Cedula === cedula; });
+  const periodos = indexar(leerTodo('Periodos'), 'IdPeriodo');
+  const ult = det.filter(function (x) { const pp = periodos[x.IdPeriodo]; return pp && String(pp.FechaInicio).slice(0, 10) >= anioAtras; });
+  const diasVar = ult.reduce(function (t, x) { return t + (Number(x.DiasPeriodo) || 0); }, 0);
+  const variable = ult.reduce(function (t, x) { return t + (Number(x.Comisiones) || 0) + (Number(x.HorasExtrasRecargos) || 0) + (Number(x.OtrosSalariales) || 0); }, 0);
+  const promedioVariable = d.promedioVariable !== undefined && d.promedioVariable !== '' ? numeroCO(d.promedioVariable) : (diasVar ? variable / diasVar * 30 : 0);
+  const aux = !integral && e.AuxilioTransporte !== 'No' && salario <= 2 * P.smmlv ? P.auxilioTransporte : 0;
+  const basePrest = salario + promedioVariable + aux;
+
+  const anioRet = retiro.slice(0, 4);
+  const maxF = function (a, b) { return a > b ? a : b; };
+  const iniCes = fechaImportada(d.inicioCesantias) || maxF(anioRet + '-01-01', ingreso);
+  const iniPrima = fechaImportada(d.inicioPrima) || maxF(anioRet + (Number(retiro.slice(5, 7)) <= 6 ? '-01-01' : '-07-01'), ingreso);
+  const diasCes = dias360(iniCes, retiro), diasPrima = dias360(iniPrima, retiro), diasTotal = dias360(ingreso, retiro);
+  const diasNoRem = Number(d.diasNoRemunerados) || 0;
+  const conceptos = [];
+  if (!integral) {
+    const ces = basePrest * Math.max(0, diasCes - diasNoRem) / 360;
+    conceptos.push({ c: 'Cesantías', base: basePrest, dias: diasCes - diasNoRem, valor: ces });
+    conceptos.push({ c: 'Intereses sobre cesantías (12 % anual)', base: ces, dias: diasCes - diasNoRem, valor: ces * (diasCes - diasNoRem) * 0.12 / 360 });
+    conceptos.push({ c: 'Prima de servicios', base: basePrest, dias: diasPrima, valor: basePrest * diasPrima / 360 });
+  }
+  const diasVacCausados = diasTotal * 15 / 360;
+  const tomados = d.diasVacacionesTomados !== undefined && d.diasVacacionesTomados !== '' ? Number(d.diasVacacionesTomados) : Number(e.DiasVacacionesTomados) || 0;
+  const diasVacPend = Math.max(0, diasVacCausados - tomados);
+  conceptos.push({ c: 'Vacaciones pendientes', base: salario + (integral ? 0 : promedioVariable), dias: Math.round(diasVacPend * 100) / 100, valor: (salario + (integral ? 0 : promedioVariable)) / 30 * diasVacPend });
+  if (numeroCO(d.salarioPendiente)) conceptos.push({ c: 'Salario pendiente del último periodo', base: '', dias: '', valor: numeroCO(d.salarioPendiente) });
+
+  // Indemnización por despido sin justa causa (art. 64 CST)
+  if (d.motivo === 'Despido sin justa causa') {
+    const diario = (salario + (integral ? 0 : promedioVariable)) / 30;
+    let diasInd = 0;
+    if (/fijo/i.test(e.TipoContrato) || /obra/i.test(e.TipoContrato)) {
+      const finC = String(e.FechaFinContrato || '').slice(0, 10);
+      diasInd = finC && finC > retiro ? dias360(retiro, finC) - 1 : 0;
+      if (/obra/i.test(e.TipoContrato)) diasInd = Math.max(diasInd, 15);
+    } else {
+      const anios = diasTotal / 360, alto = salario >= 10 * P.smmlv;
+      diasInd = alto ? 20 + Math.max(0, anios - 1) * 15 : 30 + Math.max(0, anios - 1) * 20;
+    }
+    conceptos.push({ c: 'Indemnización por despido sin justa causa (art. 64 CST)', base: diario * 30, dias: Math.round(diasInd * 100) / 100, valor: diario * diasInd });
+  }
+  if (numeroCO(d.descuentos)) conceptos.push({ c: 'Descuentos autorizados (préstamos, anticipos)', base: '', dias: '', valor: -numeroCO(d.descuentos) });
+  conceptos.forEach(function (x) { x.valor = redondear(x.valor); x.base = x.base === '' ? '' : redondear(x.base); });
+  const total = conceptos.reduce(function (t, x) { return t + x.valor; }, 0);
+  return { empleado: limpiar(e), fechaRetiro: retiro, motivo: d.motivo || '', salario: salario, promedioVariable: redondear(promedioVariable), auxilio: aux,
+    diasTotal: diasTotal, conceptos: conceptos, total: total,
+    nota: integral ? 'Salario integral: no causa cesantías, intereses ni prima (ya incluidas en el factor prestacional).' : '' };
+}
+
+/** Registra la liquidación definitiva en el módulo de Liquidaciones (por pagar) y marca al empleado como retirado. */
+function registrarLiquidacionDefinitiva(token, cedula, d) {
+  return conSesion(token, TODOS, function (s) {
+    exigirModulo('liquidaciones', 'Liquidaciones');
+    const r = liquidacionDefinitiva(normalizarCedula(cedula), d);
+    const e = r.empleado;
+    const desglose = r.conceptos.map(function (x) { return x.c + ': $' + x.valor + (x.dias !== '' ? ' (' + x.dias + ' días)' : ''); }).join('\n');
+    agregar('Liquidaciones', { IdLiquidacion: nuevoId('LIQ'), Cedula: e.Cedula, Nombre: e.Nombres + ' ' + e.Apellidos, Cargo: e.Cargo,
+      Tipo: config().tiposLiquidacion.filter(function (t) { return /definitiva/i.test(t); })[0] || 'Liquidación definitiva de contrato',
+      Periodo: String(e.FechaIngreso).slice(0, 10) + ' a ' + r.fechaRetiro, FechaIngreso: e.FechaIngreso, FechaRetiro: r.fechaRetiro, MotivoRetiro: r.motivo,
+      SalarioBase: r.salario, Valor: r.total, FechaLimitePago: r.fechaRetiro, Estado: 'Por pagar', ValorPagado: 0,
+      Observaciones: 'Calculada desde Nómina:\n' + desglose, RegistradoPor: s.usuario, Actualizado: new Date(), ActualizadoPor: s.usuario });
+    const fila = leerTodo('Empleados').filter(function (x) { return x.Cedula === e.Cedula; })[0];
+    actualizar('Empleados', fila._fila, { FechaRetiro: r.fechaRetiro, Estado: 'Retirado', Actualizado: new Date(), ActualizadoPor: s.usuario });
+    bitacora(s.usuario, 'Liquidación definitiva $' + r.total, e.Cedula, r.motivo);
+    return r;
+  });
+}
+
+function guardarParametrosNomina(token, params, areas) {
+  return conSesion(token, [ROLES.JEFE], function (s) {
+    const base = config().parametrosNomina;
+    const num = function (v, def) { const n = Number(v); return isNaN(n) || v === '' ? def : n; };
+    const nuevo = JSON.parse(JSON.stringify(base));
+    ['anio', 'smmlv', 'auxilioTransporte', 'uvt', 'horasSemanales', 'saludEmpleado', 'pensionEmpleado', 'saludEmpleador', 'pensionEmpleador', 'caja', 'icbf', 'sena',
+      'incapacidadGeneralPct', 'redondearRetencionA'].forEach(function (k) { nuevo[k] = num(params[k], base[k]); });
+    Object.keys(base.recargos).forEach(function (k) { nuevo.recargos[k] = num((params.recargos || {})[k], base.recargos[k]); });
+    Object.keys(base.arl).forEach(function (k) { nuevo.arl[k] = num((params.arl || {})[k], base.arl[k]); });
+    nuevo.exoneracionArt114 = !!params.exoneracionArt114;
+    if (nuevo.smmlv < 1000000 || nuevo.horasSemanales < 30) throw new Error('Revisa los valores: salario mínimo u horas semanales fuera de rango.');
+    const areasLimpias = {};
+    Object.keys(areas || {}).forEach(function (a) { const n = String(a).trim(); if (n) areasLimpias[n] = areas[a] === 'Mensual' ? 'Mensual' : 'Quincenal'; });
+    if (!Object.keys(areasLimpias).length) throw new Error('Define al menos un área.');
+    const filas = leerTodo('Configuracion');
+    [['parametrosNomina', nuevo], ['areasNomina', areasLimpias]].forEach(function (kv) {
+      const ex = filas.filter(function (r) { return r.Clave === kv[0]; })[0];
+      const reg = { Clave: kv[0], Valor: JSON.stringify(kv[1]), Actualizado: new Date(), ActualizadoPor: s.usuario };
+      if (ex) actualizar('Configuracion', ex._fila, reg); else agregar('Configuracion', reg);
+    });
+    _config = null;
+    bitacora(s.usuario, 'Actualizó parámetros de nómina', '', JSON.stringify(nuevo).slice(0, 300));
+    return configCliente();
+  });
 }
 
 // ───────────────────────────── Pruebas psicotécnicas y competencias ─────────────────────────────

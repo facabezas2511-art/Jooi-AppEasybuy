@@ -1,0 +1,337 @@
+<script>
+/* ═══════════ Módulo de Nómina ═══════════ */
+var CAMPOS_EMPLEADO = [
+  ['Cedula', 'Documento *', ['cedula', 'documento', 'numero de documento', 'identificacion', 'cc', 'no documento']],
+  ['Nombres', 'Nombres *', ['nombres', 'nombre']], ['Apellidos', 'Apellidos', ['apellidos', 'apellido']],
+  ['Cargo', 'Cargo', ['cargo', 'puesto']], ['Area', 'Área *', ['area', 'dependencia', 'departamento', 'centro de costo', 'proceso']],
+  ['TipoContrato', 'Tipo de contrato', ['tipo de contrato', 'contrato', 'tipo contrato']],
+  ['FechaIngreso', 'Fecha de ingreso *', ['fecha de ingreso', 'fecha ingreso', 'ingreso', 'fecha de vinculacion']],
+  ['FechaFinContrato', 'Fin de contrato (término fijo)', ['fecha fin contrato', 'fin de contrato', 'fecha terminacion', 'vencimiento']],
+  ['SalarioBase', 'Salario base *', ['salario', 'salario base', 'sueldo', 'salario basico', 'asignacion basica']],
+  ['SalarioIntegral', '¿Salario integral? (SI/NO)', ['salario integral', 'integral']],
+  ['ClaseRiesgoARL', 'Clase de riesgo ARL (1-5)', ['riesgo', 'clase de riesgo', 'riesgo arl', 'nivel de riesgo']],
+  ['EPS', 'EPS', ['eps', 'salud']], ['FondoPension', 'Fondo de pensión', ['fondo de pension', 'pension', 'afp']],
+  ['FondoCesantias', 'Fondo de cesantías', ['fondo de cesantias', 'cesantias']], ['CajaCompensacion', 'Caja de compensación', ['caja', 'caja de compensacion', 'ccf']],
+  ['Banco', 'Banco', ['banco', 'entidad bancaria']], ['TipoCuenta', 'Tipo de cuenta', ['tipo de cuenta', 'tipo cuenta']],
+  ['NumeroCuenta', 'Número de cuenta', ['numero de cuenta', 'cuenta', 'no cuenta', 'cuenta bancaria']],
+  ['Correo', 'Correo', ['correo', 'email', 'e-mail']], ['Telefono', 'Celular', ['celular', 'telefono', 'movil']],
+  ['DiasVacacionesTomados', 'Días de vacaciones ya disfrutados', ['dias de vacaciones disfrutados', 'vacaciones disfrutadas', 'dias vacaciones tomados']]
+];
+var SINONIMOS_NOVEDAD = {
+  HED: ['hed', 'horas extra diurnas', 'horas extras diurnas', 'extra diurna'], HEN: ['hen', 'horas extra nocturnas', 'horas extras nocturnas', 'extra nocturna'],
+  HEDDF: ['heddf', 'extra diurna dominical', 'horas extra diurnas dominicales', 'extra diurna festiva'], HENDF: ['hendf', 'extra nocturna dominical', 'horas extra nocturnas dominicales'],
+  RN: ['rn', 'recargo nocturno', 'horas recargo nocturno'], RDF: ['rdf', 'recargo dominical', 'dominicales', 'festivos', 'recargo festivo', 'dominical'],
+  RNDF: ['rndf', 'recargo nocturno dominical', 'nocturno festivo'], INC_EG: ['incapacidad', 'incapacidad eg', 'dias incapacidad', 'incapacidad general'],
+  INC_AT: ['incapacidad at', 'incapacidad laboral', 'accidente de trabajo', 'incapacidad arl'], LIC_REM: ['licencia remunerada', 'licencia', 'luto', 'calamidad'],
+  LIC_NR: ['licencia no remunerada'], AUSENCIA: ['ausencia', 'ausencias', 'dias no laborados', 'faltas', 'suspension'],
+  VACACIONES: ['vacaciones', 'dias vacaciones'], COMISION: ['comision', 'comisiones', 'comisiones ventas'], BONO_SAL: ['bonificacion salarial', 'bono salarial'],
+  BONO_NS: ['bonificacion', 'bonificacion no salarial', 'bono', 'bono no salarial'], AUX_NS: ['auxilio', 'auxilio alimentacion', 'auxilio no salarial', 'rodamiento'],
+  PRESTAMO: ['prestamo', 'descuento prestamo', 'anticipo', 'adelanto'], LIBRANZA: ['libranza'], EMBARGO: ['embargo'], OTRA_DED: ['otra deduccion', 'descuento', 'otros descuentos']
+};
+function camposNovedad() {
+  return [['cedula', 'Documento *', ['cedula', 'documento', 'numero de documento', 'identificacion', 'cc']]].concat(Object.keys(CFG.tiposNovedad || {}).map(function (k) {
+    return [k, CFG.tiposNovedad[k].n + ' (' + CFG.tiposNovedad[k].u + ')', SINONIMOS_NOVEDAD[k] || [k.toLowerCase()]];
+  }));
+}
+function numeroCOCliente(v) {
+  var t = String(v || '').replace(/[^\d.,-]/g, ''); if (!t) return '';
+  var p = t.lastIndexOf('.'), c = t.lastIndexOf(',');
+  if (p >= 0 && c >= 0) t = p > c ? t.replace(/,/g, '') : t.replace(/\./g, '').replace(',', '.');
+  else if (c >= 0) t = /,\d{3}$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+  else if (p >= 0 && /\.\d{3}$/.test(t)) t = t.replace(/\./g, '');
+  return t;
+}
+var MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+function nombrePeriodo(p) { return (p.Grupo === 'Mensual' ? 'Mes de ' : (Number(p.Numero) === 1 ? '1.ª quincena de ' : '2.ª quincena de ')) + MESES[Number(p.Mes) - 1].toLowerCase() + ' ' + p.Anio; }
+function descargarCSV(nombre, filas) {
+  var csv = '﻿' + filas.map(function (f) { return f.map(function (v) { v = String(v == null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';'); }).join('\n');
+  var a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+}
+function leerMatrizArchivo(f) {
+  return new Promise(function (ok, mal) {
+    var ext = f.name.split('.').pop().toLowerCase();
+    if (ext === 'csv' || ext === 'txt') {
+      var r = new FileReader(); r.onload = function () {
+        if (r.result.indexOf('�') >= 0) { var r2 = new FileReader(); r2.onload = function () { ok(parsearDelimitado(r2.result)); }; r2.readAsText(f, 'windows-1252'); }
+        else ok(parsearDelimitado(r.result));
+      }; r.readAsText(f, 'utf-8'); return;
+    }
+    cargarSheetJS().then(function () {
+      var r = new FileReader(); r.onload = function () {
+        try { var wb = XLSX.read(new Uint8Array(r.result), { type: 'array', cellDates: true }); ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' })); }
+        catch (e) { mal(e); }
+      }; r.readAsArrayBuffer(f);
+    }).catch(mal);
+  });
+}
+/** Mapeo de columnas reutilizable: archivo o celdas pegadas → filas normalizadas. */
+function importadorSimple(cont, titulo, campos, ayuda, alConfirmar) {
+  cont.innerHTML = '<div class="post"><h3>' + esc(titulo) + '</h3><p class="suave">' + ayuda + '</p><div class="rejilla"><div><label>Archivo (.xlsx, .xls o .csv)</label><input type="file" class="isArch" accept=".xlsx,.xls,.csv,.txt"></div>' +
+    '<div><label>…o pega las celdas copiadas de Excel</label><textarea class="isPeg" style="min-height:44px"></textarea></div></div><div class="isMap"></div><div class="error isErr"></div></div>';
+  var q = function (s) { return cont.querySelector(s); };
+  var mostrar = function (m, nombre) {
+    try { prepararTabla(m, nombre, campos); } catch (e) { q('.isErr').textContent = msgErr(e); return; }
+    var opc = '<option value="">— No importar —</option>' + campos.map(function (c) { return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>'; }).join('');
+    q('.isMap').innerHTML = '<p class="suave">' + IMP.filas.length + ' filas. Revisa cómo se guardará cada columna:</p><div class="tabla-scroll"><table><tr><th>Columna</th><th>Ejemplo</th><th>Se guarda como</th></tr>' +
+      IMP.encabezados.map(function (e, j) { return '<tr><td><strong>' + esc(e) + '</strong></td><td class="suave">' + esc((IMP.filas[0] || { v: [] }).v[j] || '') + '</td><td><select data-m="' + j + '">' + opc + '</select></td></tr>'; }).join('') +
+      '</table></div><div class="fila-btns"><button class="btn ok isGo">Importar ' + IMP.filas.length + ' filas</button></div>';
+    cont.querySelectorAll('[data-m]').forEach(function (s) { s.value = IMP.mapeo[s.getAttribute('data-m')] || ''; s.onchange = function () { IMP.mapeo[s.getAttribute('data-m')] = s.value; }; });
+    q('.isGo').onclick = function () {
+      var b = this; b.disabled = true; q('.isErr').textContent = '';
+      Promise.resolve(alConfirmar(IMP.filas.map(filaANormalizada))).catch(function (e) { b.disabled = false; q('.isErr').textContent = msgErr(e); });
+    };
+  };
+  q('.isArch').onchange = function () { var f = this.files[0]; if (f) leerMatrizArchivo(f).then(function (m) { mostrar(m, f.name); }).catch(function (e) { q('.isErr').textContent = msgErr(e); }); };
+  q('.isPeg').onpaste = function () { var t = this; setTimeout(function () { mostrar(parsearDelimitado(t.value), 'Datos pegados'); }, 50); };
+}
+
+VISTAS.nomina = function (arg) {
+  arg = arg || {};
+  var tab = arg.tab || 'periodos';
+  var tabs = [['periodos', 'Periodos de pago'], ['empleados', 'Empleados'], ['definitiva', 'Liquidación definitiva']].concat(esJefe() ? [['parametros', 'Parámetros legales']] : []);
+  VISTA.innerHTML = '<h1>Nómina</h1><div class="fila-btns no-imprimir" style="margin:0 0 14px">' + tabs.map(function (t) {
+    return '<button class="btn ' + (t[0] === tab ? '' : 'sec') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div id="nmCont"></div>';
+  VISTA.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { VISTAS.nomina({ tab: b.getAttribute('data-tab') }); }; });
+  ({ periodos: nmPeriodos, empleados: nmEmpleados, definitiva: nmDefinitiva, parametros: nmParametros }[tab])(arg);
+};
+
+function nmPeriodos(arg) {
+  if (arg.periodo) return nmPeriodo(arg.periodo);
+  var c = $('nmCont'), hoy = new Date();
+  c.innerHTML = '<div class="tarjeta"><h2>Nuevo periodo</h2><div class="rejilla"><div><label>Grupo</label><select id="npGrupo"><option>Quincenal</option><option>Mensual</option></select></div>' +
+    '<div><label>Año</label><input type="number" id="npAnio" value="' + hoy.getFullYear() + '"></div><div><label>Mes</label><select id="npMes">' + MESES.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (i === hoy.getMonth() ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></div>' +
+    '<div id="npQwrap"><label>Quincena</label><select id="npQ"><option value="1">1.ª (1 al 15)</option><option value="2"' + (hoy.getDate() > 15 ? ' selected' : '') + '>2.ª (16 a fin de mes)</option></select></div></div>' +
+    '<p class="suave">Quincenal: ' + Object.keys(CFG.areasNomina || {}).filter(function (a) { return CFG.areasNomina[a] === 'Quincenal'; }).join(', ') + ' · Mensual: ' + Object.keys(CFG.areasNomina || {}).filter(function (a) { return CFG.areasNomina[a] === 'Mensual'; }).join(', ') + '</p>' +
+    '<div class="fila-btns"><button class="btn" id="npCrear">Crear periodo</button></div></div><div class="tarjeta" id="npLista">Cargando…</div>';
+  $('npGrupo').onchange = function () { $('npQwrap').classList.toggle('oculto', this.value === 'Mensual'); };
+  $('npCrear').onclick = function () {
+    api('crearPeriodo', $('npGrupo').value, $('npAnio').value, $('npMes').value, $('npQ').value).then(function (id) { toast('Periodo creado'); nmPeriodo(id); }).catch(function (e) { toast(msgErr(e), true); });
+  };
+  api('listarPeriodos').then(function (l) {
+    $('npLista').innerHTML = '<h2>Periodos</h2>' + (!l.length ? '<p class="suave">Aún no hay periodos. Primero registra los empleados (pestaña Empleados) y luego crea el periodo.</p>' :
+      '<div class="tabla-scroll"><table><tr><th>Periodo</th><th>Grupo</th><th>Empleados</th><th>Devengado</th><th>Neto a pagar</th><th>Costo empresa</th><th>Estado</th></tr>' + l.map(function (p) {
+        var costo = (Number(p.TotalDevengado) || 0) + (Number(p.TotalAportes) || 0) + (Number(p.TotalProvisiones) || 0);
+        return '<tr class="clic" data-p="' + esc(p.IdPeriodo) + '"><td><strong>' + esc(nombrePeriodo(p)) + '</strong><br><span class="suave">' + esc(p.IdPeriodo) + '</span></td><td>' + esc(p.Grupo) + '</td><td>' + esc(p.Empleados || '—') +
+          '</td><td>' + (p.TotalDevengado ? pesos(p.TotalDevengado) : '—') + '</td><td><strong>' + (p.TotalNeto ? pesos(p.TotalNeto) : '—') + '</strong></td><td>' + (p.TotalDevengado ? pesos(costo) : '—') +
+          '</td><td><span class="chip ' + ({ Pagado: 'verde', Liquidado: 'azul', Borrador: 'amarillo' }[p.Estado] || '') + '">' + esc(p.Estado) + '</span></td></tr>';
+      }).join('') + '</table></div>');
+    $('npLista').querySelectorAll('[data-p]').forEach(function (tr) { tr.onclick = function () { nmPeriodo(tr.getAttribute('data-p')); }; });
+  });
+}
+
+function nmPeriodo(id) {
+  var c = $('nmCont'); c.innerHTML = '<div class="tarjeta suave">Cargando…</div>';
+  api('obtenerPeriodo', id).then(function (d) {
+    var p = d.periodo, T = CFG.tiposNovedad, emp = {}; d.empleados.forEach(function (e) { emp[e.Cedula] = e; });
+    var editable = p.Estado !== 'Pagado';
+    var det = d.detalle;
+    var sum = function (k) { return det.reduce(function (t, x) { return t + (Number(x[k]) || 0); }, 0); };
+    c.innerHTML = '<p class="no-imprimir"><a href="#" id="nmVolver">← Periodos</a></p><div class="tarjeta"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><h2 style="margin:0">' + esc(nombrePeriodo(p)) + '</h2>' +
+      '<span class="suave">' + esc(p.Grupo) + ' · ' + esc(String(p.FechaInicio).slice(0, 10)) + ' a ' + esc(String(p.FechaFin).slice(0, 10)) + ' · ' + d.empleados.length + ' empleados</span></div>' +
+      '<div><span class="chip ' + ({ Pagado: 'verde', Liquidado: 'azul', Borrador: 'amarillo' }[p.Estado] || '') + '">' + esc(p.Estado) + '</span></div></div>' +
+      '<div class="fila-btns no-imprimir">' + (editable ? '<button class="btn" id="nmLiq">' + (det.length ? 'Volver a liquidar' : 'Liquidar nómina') + '</button>' : '') +
+      (det.length ? '<button class="btn sec" id="nmDesp">Desprendibles de pago</button><button class="btn sec" id="nmBanco">Archivo para el banco (CSV)</button><button class="btn sec" id="nmCsv">Exportar detalle (CSV)</button>' : '') +
+      (esJefe() && p.Estado === 'Liquidado' ? '<button class="btn ok" id="nmPagar">Marcar como pagado</button>' : '') +
+      (esJefe() && p.Estado === 'Pagado' ? '<button class="btn sec" id="nmReabrir">Reabrir periodo</button>' : '') + '</div>' +
+      (p.Estado === 'Borrador' && det.length ? '<div class="aviso amarillo">Hubo cambios en las novedades después de liquidar: vuelve a liquidar.</div>' : '') + '</div>' +
+      (det.length ? '<div class="kpis">' + [[pesos(sum('TotalDevengado')), 'Total devengado'], [pesos(sum('TotalDeducciones')), 'Deducciones'], [pesos(sum('NetoPagar')), 'Neto a pagar a empleados'],
+        [pesos(['SaludEmpleador', 'PensionEmpleador', 'ARL', 'CajaCompensacion', 'ICBF', 'SENA'].reduce(function (t, k) { return t + sum(k); }, 0)), 'Seguridad social y parafiscales (empresa)'],
+        [pesos(['Prima', 'Cesantias', 'InteresesCesantias', 'ProvisionVacaciones'].reduce(function (t, k) { return t + sum(k); }, 0)), 'Provisión prestaciones sociales']]
+        .map(function (k) { return '<div class="kpi"><div class="num" style="font-size:1.3rem">' + k[0] + '</div><div class="lbl">' + k[1] + '</div></div>'; }).join('') + '</div>' +
+        '<div class="tarjeta"><h2>Resumen por empleado</h2><div class="tabla-scroll"><table><tr><th>Empleado</th><th>Días</th><th>Salario</th><th>Aux. transp.</th><th>Extras / recargos</th><th>Comisiones y otros</th><th>Devengado</th><th>Salud + pensión</th><th>Retención</th><th>Otras ded.</th><th>Neto</th></tr>' +
+        det.map(function (x, i) {
+          return '<tr class="clic" data-d="' + i + '"><td><strong>' + esc(x.Nombre) + '</strong><br><span class="suave">' + esc(x.Cedula) + ' · ' + esc(x.Area) + '</span></td><td>' + x.DiasTrabajados + '/' + x.DiasPeriodo + '</td><td>' + pesos(x.Salario) +
+            '</td><td>' + pesos(x.AuxilioTransporte) + '</td><td>' + pesos(x.HorasExtrasRecargos) + '</td><td>' + pesos(Number(x.Comisiones) + Number(x.Vacaciones) + Number(x.Incapacidades) + Number(x.OtrosSalariales) + Number(x.NoSalariales)) +
+            '</td><td>' + pesos(x.TotalDevengado) + '</td><td>' + pesos(Number(x.Salud) + Number(x.Pension) + Number(x.FondoSolidaridad)) + '</td><td>' + pesos(x.RetencionFuente) + '</td><td>' + pesos(x.OtrasDeducciones) + '</td><td><strong>' + pesos(x.NetoPagar) + '</strong></td></tr>';
+        }).join('') + '</table></div><p class="suave">Toca un empleado para ver su desprendible. Los valores son estimados con los parámetros legales configurados: valida con tu contador antes del primer pago.</p></div>' : '') +
+      '<div class="tarjeta no-imprimir"><h2>Novedades del periodo</h2><p class="suave">Horas extra, recargos, incapacidades, vacaciones, comisiones, bonificaciones y descuentos. Sin novedades se liquida el salario completo.</p>' +
+      (editable ? '<div class="rejilla"><div><label>Empleado</label><select id="nvEmp">' + d.empleados.map(function (e) { return '<option value="' + esc(e.Cedula) + '">' + esc(e.Nombres + ' ' + e.Apellidos) + ' · ' + esc(e.Area) + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>Novedad</label><select id="nvTipo">' + Object.keys(T).map(function (k) { return '<option value="' + k + '">' + esc(T[k].n) + '</option>'; }).join('') + '</select></div>' +
+        '<div><label id="nvLbl">Cantidad</label><input id="nvCant"></div><div><label>Observación</label><input id="nvObs"></div></div>' +
+        '<div class="fila-btns"><button class="btn sec" id="nvAdd">Agregar novedad</button><button class="btn sec" id="nvImp">Cargar novedades desde Excel</button></div><div id="nvImpCont"></div>' : '') +
+      (d.novedades.length ? '<div class="tabla-scroll" style="margin-top:12px"><table><tr><th>Empleado</th><th>Novedad</th><th>Cantidad / valor</th><th>Observación</th><th></th></tr>' + d.novedades.map(function (n) {
+        var e = emp[n.Cedula]; var t = T[n.Tipo] || { n: n.Tipo, u: '' };
+        return '<tr><td>' + esc(e ? e.Nombres + ' ' + e.Apellidos : n.Cedula) + '</td><td>' + esc(t.n) + '</td><td>' + (n.Valor !== '' ? pesos(n.Valor) : esc(n.Cantidad) + ' ' + t.u) + '</td><td class="suave">' + esc(n.Observacion) + '</td><td>' +
+          (editable ? '<button class="btn sec peq" data-delnov="' + esc(n.IdNovedad) + '">Quitar</button>' : '') + '</td></tr>';
+      }).join('') + '</table></div>' : '<p class="suave">Sin novedades registradas.</p>') + '</div><div id="nmPrint"></div>';
+
+    $('nmVolver').onclick = function (e) { e.preventDefault(); VISTAS.nomina({ tab: 'periodos' }); };
+    var recargar = function () { nmPeriodo(id); };
+    if ($('nmLiq')) $('nmLiq').onclick = function () { this.disabled = true; this.textContent = 'Liquidando…'; api('liquidarPeriodo', id).then(function () { toast('Nómina liquidada'); recargar(); }).catch(function (e) { toast(msgErr(e), true); recargar(); }); };
+    if ($('nmPagar')) $('nmPagar').onclick = function () {
+      modal('Marcar periodo como pagado', '<label>Fecha de pago</label><input type="date" id="pgF" value="' + new Date().toISOString().slice(0, 10) + '"><p class="suave">Después de pagado, el periodo queda bloqueado.</p>', 'Marcar pagado', function (m) {
+        return api('cambiarEstadoPeriodo', id, 'Pagado', m.querySelector('#pgF').value).then(function () { toast('Periodo pagado'); recargar(); });
+      }, 'ok');
+    };
+    if ($('nmReabrir')) $('nmReabrir').onclick = function () { api('cambiarEstadoPeriodo', id, 'Borrador').then(function () { toast('Periodo reabierto'); recargar(); }); };
+    if ($('nmBanco')) $('nmBanco').onclick = function () {
+      descargarCSV('pago_' + id + '.csv', [['Documento', 'Nombre', 'Banco', 'Tipo de cuenta', 'Número de cuenta', 'Valor']].concat(det.map(function (x) { return [x.Cedula, x.Nombre, x.Banco, x.TipoCuenta, x.NumeroCuenta, x.NetoPagar]; })));
+      var sinCuenta = det.filter(function (x) { return !x.NumeroCuenta; }).length;
+      toast(sinCuenta ? 'Archivo descargado. Atención: ' + sinCuenta + ' empleado(s) sin número de cuenta.' : 'Archivo descargado', sinCuenta > 0);
+    };
+    if ($('nmCsv')) $('nmCsv').onclick = function () {
+      var cols = ['Cedula', 'Nombre', 'Area', 'Cargo', 'SalarioBase', 'DiasPeriodo', 'DiasTrabajados', 'Salario', 'AuxilioTransporte', 'HorasExtrasRecargos', 'Comisiones', 'Vacaciones', 'Incapacidades', 'OtrosSalariales', 'NoSalariales', 'TotalDevengado', 'IBC', 'Salud', 'Pension', 'FondoSolidaridad', 'RetencionFuente', 'OtrasDeducciones', 'TotalDeducciones', 'NetoPagar', 'SaludEmpleador', 'PensionEmpleador', 'ARL', 'CajaCompensacion', 'ICBF', 'SENA', 'Prima', 'Cesantias', 'InteresesCesantias', 'ProvisionVacaciones'];
+      descargarCSV('nomina_' + id + '.csv', [cols].concat(det.map(function (x) { return cols.map(function (k) { return x[k]; }); })));
+    };
+    if ($('nmDesp')) $('nmDesp').onclick = function () { imprimirDesprendibles(p, det); };
+    c.querySelectorAll('[data-d]').forEach(function (tr) { tr.onclick = function () { modal('Desprendible · ' + det[tr.getAttribute('data-d')].Nombre, desprendibleHTML(p, det[tr.getAttribute('data-d')]), 'Cerrar', function () {}); }; });
+    c.querySelectorAll('[data-delnov]').forEach(function (b) { b.onclick = function () { api('eliminarNovedad', b.getAttribute('data-delnov')).then(recargar).catch(function (e) { toast(msgErr(e), true); }); }; });
+    if ($('nvTipo')) {
+      var lbl = function () { var t = T[$('nvTipo').value]; $('nvLbl').textContent = t.g === 'valor' ? 'Valor ($)' : 'Cantidad (' + t.u + ')'; };
+      $('nvTipo').onchange = lbl; lbl();
+      $('nvAdd').onclick = function () {
+        var t = T[$('nvTipo').value];
+        api('guardarNovedad', id, { Cedula: $('nvEmp').value, Tipo: $('nvTipo').value, Cantidad: t.g === 'valor' ? '' : $('nvCant').value, Valor: t.g === 'valor' ? $('nvCant').value : '', Observacion: $('nvObs').value })
+          .then(function () { toast('Novedad agregada'); recargar(); }).catch(function (e) { toast(msgErr(e), true); });
+      };
+      $('nvImp').onclick = function () {
+        importadorSimple($('nvImpCont'), 'Cargar novedades desde Excel', camposNovedad(),
+          'Una fila por empleado: una columna con el documento y una columna por cada concepto (ej.: "Horas extra diurnas", "Recargo dominical", "Comisiones", "Incapacidad", "Préstamo"). Las celdas vacías se ignoran.',
+          function (filas) {
+            return api('importarNovedades', id, filas).then(function (r) {
+              toast(r.novedades + ' novedades cargadas' + (r.errores.length ? ' · ' + r.errores.length + ' filas con error' : ''), r.errores.length > 0);
+              if (r.errores.length) alert(r.errores.map(function (x) { return 'Fila ' + x.fila + ': ' + x.error; }).join('\n'));
+              recargar();
+            });
+          });
+      };
+    }
+  }).catch(function (e) { c.innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+}
+
+function desprendibleHTML(p, x) {
+  var dt = {}; try { dt = JSON.parse(x.Detalle || '{}'); } catch (e) {}
+  var T = CFG.tiposNovedad, fila = function (c, v) { return Number(v) ? '<tr><td>' + esc(c) + '</td><td style="text-align:right">' + pesos(v) + '</td></tr>' : ''; };
+  var horas = Object.keys(dt.horas || {}).map(function (k) { return fila(T[k] ? T[k].n : k, dt.horas[k]); }).join('');
+  return '<div class="desprendible"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><strong>' + esc(CFG.empresa) + '</strong><br><span class="suave">Comprobante de pago de nómina</span></div>' +
+    '<div style="text-align:right"><strong>' + esc(nombrePeriodo(p)) + '</strong><br><span class="suave">' + esc(String(p.FechaInicio).slice(0, 10)) + ' a ' + esc(String(p.FechaFin).slice(0, 10)) + '</span></div></div>' +
+    '<div class="datos" style="margin:10px 0"><div><b>Empleado</b>' + esc(x.Nombre) + '</div><div><b>Documento</b>' + esc(x.Cedula) + '</div><div><b>Cargo</b>' + esc(x.Cargo || '—') + '</div><div><b>Salario básico</b>' + pesos(x.SalarioBase) + '</div><div><b>Días pagados</b>' + x.DiasTrabajados + ' de ' + x.DiasPeriodo + '</div></div>' +
+    '<div class="rejilla"><div><h3>Devengados</h3><table>' + fila('Salario', x.Salario) + fila('Auxilio de transporte', x.AuxilioTransporte) + horas + fila('Comisiones', x.Comisiones) + fila('Vacaciones', x.Vacaciones) +
+    fila('Incapacidades', x.Incapacidades) + fila('Bonificación salarial', x.OtrosSalariales) + fila('Pagos no salariales', x.NoSalariales) + '<tr><th>Total devengado</th><th style="text-align:right">' + pesos(x.TotalDevengado) + '</th></tr></table></div>' +
+    '<div><h3>Deducciones</h3><table>' + fila('Salud (' + CFG.parametrosNomina.saludEmpleado + ' %)', x.Salud) + fila('Pensión (' + CFG.parametrosNomina.pensionEmpleado + ' %)', x.Pension) + fila('Fondo de solidaridad pensional', x.FondoSolidaridad) +
+    fila('Retención en la fuente', x.RetencionFuente) + Object.keys(dt.deducciones || {}).map(function (k) { return fila(T[k] ? T[k].n : k, dt.deducciones[k]); }).join('') +
+    '<tr><th>Total deducciones</th><th style="text-align:right">' + pesos(x.TotalDeducciones) + '</th></tr></table></div></div>' +
+    '<div class="aviso verde" style="font-size:1.1rem"><strong>Neto a pagar: ' + pesos(x.NetoPagar) + '</strong>' + (x.NumeroCuenta ? '<br><span class="suave">' + esc(x.Banco) + ' · ' + esc(x.TipoCuenta) + ' ' + esc(x.NumeroCuenta) + '</span>' : '') + '</div>' +
+    '<p class="suave" style="font-size:.78rem">IBC seguridad social: ' + pesos(x.IBC) + (dt.valorHora ? ' · Valor hora ordinaria: ' + pesos(dt.valorHora) : '') + '</p></div>';
+}
+
+function imprimirDesprendibles(p, det) {
+  var cont = $('nmPrint');
+  cont.innerHTML = '<style>@media print { #nmCont > *:not(#nmPrint), h1, .fila-btns { display:none !important } .desp-pag { break-after: page; border:0 !important } } @media screen { #nmPrint .desp-pag { margin-bottom:16px } }</style>' +
+    '<div class="tarjeta no-imprimir"><h2>Desprendibles</h2><p class="suave">Se abrirá la ventana de impresión: elige "Guardar como PDF" para enviarlos por correo o WhatsApp.</p></div>' +
+    det.map(function (x) { return '<div class="tarjeta desp-pag">' + desprendibleHTML(p, x) + '<p style="margin-top:30px">______________________________<br>Firma del empleado</p></div>'; }).join('');
+  setTimeout(function () { window.print(); }, 300);
+}
+
+function nmEmpleados(arg) {
+  var c = $('nmCont');
+  c.innerHTML = '<div class="tarjeta"><div class="fila-btns" style="margin:0"><button class="btn" id="emNuevo">+ Nuevo empleado</button><button class="btn sec" id="emImp">Importar empleados desde Excel</button></div><div id="emImpCont"></div></div><div class="tarjeta" id="emLista">Cargando…</div>';
+  var pintar = function (l) {
+    var act = l.filter(function (e) { return e.Estado !== 'Retirado'; });
+    $('emLista').innerHTML = '<h2>Empleados activos (' + act.length + ')</h2>' + (!l.length ? '<p class="suave">Aún no hay empleados. Agrégalos uno por uno, impórtalos desde Excel o vincúlalos desde la ficha de un candidato aprobado.</p>' :
+      '<div class="tabla-scroll"><table><tr><th>Empleado</th><th>Área</th><th>Pago</th><th>Salario</th><th>Ingreso</th><th>Contrato</th><th>Estado</th><th></th></tr>' + l.map(function (e, i) {
+        return '<tr><td><strong>' + esc(e.Nombres + ' ' + e.Apellidos) + '</strong><br><span class="suave">' + esc(e.Cedula) + ' · ' + esc(e.Cargo) + '</span></td><td>' + esc(e.Area) + '</td><td>' + esc(e.Periodicidad) + '</td><td>' + pesos(e.SalarioBase) +
+          (e.SalarioIntegral === 'SI' ? ' <span class="chip">Integral</span>' : '') + '</td><td>' + esc(String(e.FechaIngreso).slice(0, 10)) + '</td><td>' + esc(e.TipoContrato) + '</td><td><span class="chip ' + (e.Estado === 'Retirado' ? '' : 'verde') + '">' + esc(e.Estado) + '</span></td>' +
+          '<td><button class="btn sec peq" data-em="' + i + '">Editar</button></td></tr>';
+      }).join('') + '</table></div>');
+    $('emLista').querySelectorAll('[data-em]').forEach(function (b) { b.onclick = function () { editarEmpleado(l[b.getAttribute('data-em')], pintar); }; });
+  };
+  api('listarEmpleados').then(pintar);
+  $('emNuevo').onclick = function () { editarEmpleado({}, pintar); };
+  $('emImp').onclick = function () {
+    importadorSimple($('emImpCont'), 'Importar empleados', CAMPOS_EMPLEADO, 'Sube el listado de personal que ya tienes. Obligatorios: documento, nombre, área, fecha de ingreso y salario. Si el empleado ya existe, se actualizan sus datos.', function (filas) {
+      return api('importarEmpleados', filas).then(function (r) {
+        toast(r.ok + ' empleados importados' + (r.errores.length ? ' · ' + r.errores.length + ' con error' : ''), r.errores.length > 0);
+        $('emImpCont').innerHTML = r.errores.length ? '<div class="aviso amarillo">' + r.errores.map(function (x) { return 'Fila ' + x.fila + ': ' + esc(x.error); }).join('<br>') + '</div>' : '';
+        api('listarEmpleados').then(pintar);
+      });
+    });
+  };
+  if (arg.desdeCandidato) api('empleadoDesdeCandidato', arg.desdeCandidato).then(function (d) { editarEmpleado(d, pintar, true); });
+}
+
+function editarEmpleado(e, alGuardar, nuevo) {
+  var areas = Object.keys(CFG.areasNomina || {});
+  var cmp = function (k, l, tipo, val) { return '<div><label>' + l + '</label><input data-k="' + k + '" value="' + esc(val !== undefined ? val : (e[k] || '')) + '"' + (tipo ? ' type="' + tipo + '"' : '') + '></div>'; };
+  var sel = function (k, l, ops, def) { return '<div><label>' + l + '</label><select data-k="' + k + '">' + opciones(ops, e[k] || def) + '</select></div>'; };
+  var m = modal(e.Cedula && !nuevo ? 'Editar empleado' : 'Nuevo empleado', '<div class="rejilla">' +
+    cmp('Cedula', 'Documento *') + cmp('Nombres', 'Nombres *') + cmp('Apellidos', 'Apellidos') + cmp('Cargo', 'Cargo') +
+    sel('Area', 'Área *', areas, areas[0]) + sel('Periodicidad', 'Periodicidad de pago', ['Quincenal', 'Mensual'], CFG.areasNomina[e.Area || areas[0]]) +
+    sel('TipoContrato', 'Tipo de contrato', ['Término indefinido', 'Término fijo', 'Obra o labor', 'Aprendizaje'], 'Término indefinido') +
+    cmp('FechaIngreso', 'Fecha de ingreso *', 'date', String(e.FechaIngreso || '').slice(0, 10)) + cmp('FechaFinContrato', 'Fin de contrato (si es fijo)', 'date', String(e.FechaFinContrato || '').slice(0, 10)) +
+    cmp('SalarioBase', 'Salario base mensual *') + sel('SalarioIntegral', '¿Salario integral?', ['NO', 'SI'], 'NO') + sel('AuxilioTransporte', 'Auxilio de transporte', ['Automático', 'No'], 'Automático') +
+    sel('ClaseRiesgoARL', 'Clase de riesgo ARL', ['1', '2', '3', '4', '5'], '1') + cmp('EPS', 'EPS') + cmp('FondoPension', 'Fondo de pensión') + cmp('FondoCesantias', 'Fondo de cesantías') +
+    cmp('CajaCompensacion', 'Caja de compensación') + cmp('Banco', 'Banco') + sel('TipoCuenta', 'Tipo de cuenta', ['Ahorros', 'Corriente', 'Nequi / Daviplata'], 'Ahorros') + cmp('NumeroCuenta', 'Número de cuenta') +
+    cmp('Correo', 'Correo') + cmp('Telefono', 'Celular') + cmp('DiasVacacionesTomados', 'Días de vacaciones ya disfrutados', 'number') +
+    '</div><details style="margin-top:10px"><summary class="suave" style="cursor:pointer">Datos para retención en la fuente (opcional)</summary><div class="rejilla">' +
+    sel('Dependientes', '¿Tiene dependientes?', ['NO', 'SI'], 'NO') + cmp('MedicinaPrepagada', 'Medicina prepagada mensual', 'number') + cmp('InteresesVivienda', 'Intereses de vivienda mensual', 'number') +
+    cmp('AporteVoluntario', 'Aporte voluntario pensión / AFC mensual', 'number') + '</div></details>' +
+    (e.Estado === 'Retirado' ? '<p class="suave">Retirado el ' + esc(String(e.FechaRetiro).slice(0, 10)) + '.</p>' : ''), 'Guardar', function (mm) {
+    var d = { Estado: e.Estado, FechaRetiro: e.FechaRetiro };
+    mm.querySelectorAll('[data-k]').forEach(function (i) { d[i.getAttribute('data-k')] = i.value; });
+    return api('guardarEmpleado', d).then(function (l) { toast('Empleado guardado'); alGuardar(l); });
+  });
+  m.querySelector('[data-k="Area"]').onchange = function () { m.querySelector('[data-k="Periodicidad"]').value = CFG.areasNomina[this.value] || 'Mensual'; };
+}
+
+function nmDefinitiva() {
+  var c = $('nmCont');
+  c.innerHTML = '<div class="tarjeta"><h2>Liquidación definitiva de contrato</h2><p class="suave">Calcula cesantías, intereses, prima, vacaciones pendientes e indemnización (si aplica) y la envía al módulo de Liquidaciones como "por pagar".</p>' +
+    '<div class="rejilla"><div><label>Empleado</label><select id="ldEmp"><option>Cargando…</option></select></div><div><label>Fecha de retiro</label><input type="date" id="ldFecha" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
+    '<div><label>Motivo</label><select id="ldMot">' + opciones(['Renuncia voluntaria', 'Terminación de contrato a término fijo', 'Terminación de obra o labor', 'Mutuo acuerdo', 'Despido con justa causa', 'Despido sin justa causa', 'Periodo de prueba']) + '</select></div>' +
+    '<div><label>Días de vacaciones ya disfrutados</label><input type="number" id="ldVac" placeholder="Del registro del empleado"></div>' +
+    '<div><label>Promedio mensual variable (comisiones, extras)</label><input id="ldVar" placeholder="Automático según la nómina liquidada"></div>' +
+    '<div><label>Salario pendiente del último periodo</label><input id="ldSal" placeholder="0"></div><div><label>Descuentos autorizados</label><input id="ldDesc" placeholder="0"></div>' +
+    '<div><label>Días no remunerados (licencias, suspensiones)</label><input type="number" id="ldNR" placeholder="0"></div></div>' +
+    '<div class="fila-btns"><button class="btn" id="ldCalc">Calcular</button></div><div id="ldRes"></div></div>';
+  var emps = [];
+  api('listarEmpleados').then(function (l) { emps = l.filter(function (e) { return e.Estado !== 'Retirado'; }); $('ldEmp').innerHTML = emps.map(function (e) { return '<option value="' + esc(e.Cedula) + '">' + esc(e.Nombres + ' ' + e.Apellidos + ' · ' + e.Cargo) + '</option>'; }).join('') || '<option value="">No hay empleados activos</option>'; });
+  var datos = function () { return { fechaRetiro: $('ldFecha').value, motivo: $('ldMot').value, diasVacacionesTomados: $('ldVac').value, promedioVariable: $('ldVar').value,
+    salarioPendiente: $('ldSal').value, descuentos: $('ldDesc').value, diasNoRemunerados: $('ldNR').value }; };
+  $('ldCalc').onclick = function () {
+    api('calcularLiquidacionDefinitiva', $('ldEmp').value, datos()).then(function (r) {
+      $('ldRes').innerHTML = '<div class="post" style="margin-top:14px"><h3>' + esc(r.empleado.Nombres + ' ' + r.empleado.Apellidos) + ' · ' + esc(r.motivo) + '</h3>' +
+        '<div class="datos"><div><b>Ingreso</b>' + esc(String(r.empleado.FechaIngreso).slice(0, 10)) + '</div><div><b>Retiro</b>' + esc(r.fechaRetiro) + '</div><div><b>Días laborados</b>' + r.diasTotal + '</div>' +
+        '<div><b>Salario</b>' + pesos(r.salario) + '</div><div><b>Promedio variable</b>' + pesos(r.promedioVariable) + '</div><div><b>Auxilio de transporte</b>' + pesos(r.auxilio) + '</div></div>' +
+        '<table style="margin-top:10px"><tr><th>Concepto</th><th>Base</th><th>Días</th><th style="text-align:right">Valor</th></tr>' + r.conceptos.map(function (x) {
+          return '<tr><td>' + esc(x.c) + '</td><td>' + (x.base !== '' ? pesos(x.base) : '') + '</td><td>' + esc(x.dias) + '</td><td style="text-align:right">' + pesos(x.valor) + '</td></tr>'; }).join('') +
+        '<tr><th colspan="3">Total a pagar</th><th style="text-align:right">' + pesos(r.total) + '</th></tr></table>' + (r.nota ? '<p class="suave">' + esc(r.nota) + '</p>' : '') +
+        '<div class="aviso info">Debe pagarse el día del retiro: el retardo genera indemnización moratoria (art. 65 CST). Valida el cálculo con tu contador.</div>' +
+        '<div class="fila-btns"><button class="btn ok" id="ldReg">Registrar en Liquidaciones (por pagar) y retirar al empleado</button></div></div>';
+      $('ldReg').onclick = function () {
+        var b = this; b.disabled = true;
+        api('registrarLiquidacionDefinitiva', $('ldEmp').value, datos()).then(function () { toast('Liquidación registrada como por pagar'); ir('liquidaciones'); }).catch(function (e) { b.disabled = false; toast(msgErr(e), true); });
+      };
+    }).catch(function (e) { $('ldRes').innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
+  };
+}
+
+function nmParametros() {
+  var P = CFG.parametrosNomina, c = $('nmCont');
+  var num = function (k, l, v, ayuda) { return '<div><label>' + l + '</label><input data-p="' + k + '" value="' + esc(v) + '">' + (ayuda ? '<div class="suave">' + ayuda + '</div>' : '') + '</div>'; };
+  var recNom = { HED: 'Hora extra diurna', HEN: 'Hora extra nocturna', RN: 'Recargo nocturno', RDF: 'Recargo dominical/festivo', HEDDF: 'Extra diurna dominical', HENDF: 'Extra nocturna dominical', RNDF: 'Recargo nocturno dominical' };
+  c.innerHTML = '<div class="tarjeta"><h2>Parámetros legales de nómina</h2><div class="aviso amarillo">Actualízalos cada enero (decreto de salario mínimo, auxilio de transporte y UVT) y cuando cambie la ley. Valores precargados: Colombia ' + esc(P.anio) + '.</div>' +
+    '<div class="rejilla">' + num('anio', 'Año', P.anio) + num('smmlv', 'Salario mínimo mensual', P.smmlv, '2026: $1.750.905 (Decreto 1469 de 2025)') + num('auxilioTransporte', 'Auxilio de transporte', P.auxilioTransporte, '2026: $249.095 (Decreto 1470 de 2025)') +
+    num('uvt', 'UVT', P.uvt, '2026: $52.374') + num('horasSemanales', 'Jornada máxima semanal (horas)', P.horasSemanales, '42 h desde el 15 de julio de 2026 (Ley 2101)') +
+    num('incapacidadGeneralPct', 'Pago incapacidad general (%)', P.incapacidadGeneralPct, 'Nunca menor al salario mínimo diario') + '</div>' +
+    '<h3 style="margin-top:16px">Horas extra y recargos (% adicional sobre la hora ordinaria)</h3><div class="rejilla">' + Object.keys(P.recargos).map(function (k) { return '<div><label>' + recNom[k] + ' (' + k + ')</label><input data-r="' + k + '" value="' + esc(P.recargos[k]) + '"></div>'; }).join('') + '</div>' +
+    '<p class="suave">Recargo dominical/festivo: 90 % desde el 1 de julio de 2026 y 100 % desde el 1 de julio de 2027 (Ley 2466 de 2025). Recargo nocturno desde las 7 p. m.</p>' +
+    '<h3 style="margin-top:16px">Seguridad social y parafiscales (%)</h3><div class="rejilla">' + num('saludEmpleado', 'Salud empleado', P.saludEmpleado) + num('pensionEmpleado', 'Pensión empleado', P.pensionEmpleado) +
+    num('saludEmpleador', 'Salud empleador', P.saludEmpleador) + num('pensionEmpleador', 'Pensión empleador', P.pensionEmpleador) + num('caja', 'Caja de compensación', P.caja) + num('icbf', 'ICBF', P.icbf) + num('sena', 'SENA', P.sena) +
+    Object.keys(P.arl).map(function (k) { return '<div><label>ARL clase ' + k + '</label><input data-a="' + k + '" value="' + esc(P.arl[k]) + '"></div>'; }).join('') + '</div>' +
+    '<label class="check" style="margin-top:12px"><input type="checkbox" id="pmExo"' + (P.exoneracionArt114 ? ' checked' : '') + '> <span>La empresa está exonerada de salud empleador, ICBF y SENA para trabajadores que ganan menos de 10 salarios mínimos (art. 114-1 E.T., personas jurídicas). Confírmalo con tu contador.</span></label>' +
+    '<h3 style="margin-top:16px">Áreas y periodicidad de pago</h3><div id="pmAreas"></div><button class="btn sec peq" id="pmAddArea">+ Agregar área</button>' +
+    '<div id="pmErr" class="error"></div><div class="fila-btns"><button class="btn" id="pmGuardar">Guardar parámetros</button></div></div>';
+  var filaArea = function (n, per) { var d = document.createElement('div'); d.className = 'rejilla'; d.innerHTML = '<div><input class="paN" value="' + esc(n) + '" placeholder="Nombre del área"></div><div><select class="paP">' + opciones(['Quincenal', 'Mensual'], per) + '</select></div>'; $('pmAreas').appendChild(d); };
+  Object.keys(CFG.areasNomina).forEach(function (a) { filaArea(a, CFG.areasNomina[a]); });
+  $('pmAddArea').onclick = function () { filaArea('', 'Quincenal'); };
+  $('pmGuardar').onclick = function () {
+    var p = { recargos: {}, arl: {}, exoneracionArt114: $('pmExo').checked }, areas = {};
+    c.querySelectorAll('[data-p]').forEach(function (i) { p[i.getAttribute('data-p')] = numeroCOCliente(i.value); });
+    c.querySelectorAll('[data-r]').forEach(function (i) { p.recargos[i.getAttribute('data-r')] = i.value; });
+    c.querySelectorAll('[data-a]').forEach(function (i) { p.arl[i.getAttribute('data-a')] = i.value; });
+    c.querySelectorAll('#pmAreas .rejilla').forEach(function (d) { var n = d.querySelector('.paN').value.trim(); if (n) areas[n] = d.querySelector('.paP').value; });
+    api('guardarParametrosNomina', p, areas).then(function (cfg) { CFG = cfg; guardarLocal(); toast('Parámetros guardados'); }).catch(function (e) { $('pmErr').textContent = msgErr(e); });
+  };
+}
+</script>
