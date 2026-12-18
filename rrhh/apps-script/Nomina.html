@@ -26,11 +26,12 @@ var SINONIMOS_NOVEDAD = {
   LIC_NR: ['licencia no remunerada'], AUSENCIA: ['ausencia', 'ausencias', 'dias no laborados', 'faltas', 'suspension'],
   VACACIONES: ['vacaciones', 'dias vacaciones'], COMISION: ['comision', 'comisiones', 'comisiones ventas'], BONO_SAL: ['bonificacion salarial', 'bono salarial'],
   BONO_NS: ['bonificacion', 'bonificacion no salarial', 'bono', 'bono no salarial'], AUX_NS: ['auxilio', 'auxilio alimentacion', 'auxilio no salarial', 'rodamiento'],
-  PRESTAMO: ['prestamo', 'descuento prestamo', 'anticipo', 'adelanto'], LIBRANZA: ['libranza'], EMBARGO: ['embargo'], OTRA_DED: ['otra deduccion', 'descuento', 'otros descuentos']
+  PRESTAMO: ['prestamo', 'prestamos', 'descuento prestamo', 'anticipo', 'adelanto', 'facturas', 'facturas y otros descuentos', 'prestamos facturas med prep', 'prestamos facturas medicina prepagada', 'prestamos y facturas'], LIBRANZA: ['libranza', 'otra libranza'], EMBARGO: ['embargo'], OTRA_DED: ['otra deduccion', 'descuento', 'otros descuentos']
 };
 function camposNovedad() {
   return [['cedula', 'Documento *', ['cedula', 'documento', 'numero de documento', 'identificacion', 'cc']]].concat(Object.keys(CFG.tiposNovedad || {}).map(function (k) {
-    return [k, CFG.tiposNovedad[k].n + ' (' + CFG.tiposNovedad[k].u + ')', SINONIMOS_NOVEDAD[k] || [k.toLowerCase()]];
+    var t = CFG.tiposNovedad[k], n = normTxt(t.n);
+    return [k, t.n + ' (' + t.u + ')', SINONIMOS_NOVEDAD[k] || [n, n.replace(/^libranza\s+/, ''), k.toLowerCase()]];
   }));
 }
 function numeroCOCliente(v) {
@@ -130,7 +131,7 @@ function nmPeriodo(id) {
       '<span class="suave">' + esc(p.Grupo) + ' · ' + esc(String(p.FechaInicio).slice(0, 10)) + ' a ' + esc(String(p.FechaFin).slice(0, 10)) + ' · ' + d.empleados.length + ' empleados</span></div>' +
       '<div><span class="chip ' + ({ Pagado: 'verde', Liquidado: 'azul', Borrador: 'amarillo' }[p.Estado] || '') + '">' + esc(p.Estado) + '</span></div></div>' +
       '<div class="fila-btns no-imprimir">' + (editable ? '<button class="btn" id="nmLiq">' + (det.length ? 'Volver a liquidar' : 'Liquidar nómina') + '</button>' : '') +
-      (det.length ? '<button class="btn sec" id="nmDesp">Desprendibles de pago</button><button class="btn sec" id="nmBanco">Archivo para el banco (CSV)</button><button class="btn sec" id="nmCsv">Exportar detalle (CSV)</button>' : '') +
+      (det.length ? '<button class="btn sec" id="nmPlan">Planilla para firmar</button><button class="btn sec" id="nmDesp">Desprendibles de pago</button><button class="btn sec" id="nmPlanXls">Planilla en Excel (CSV)</button><button class="btn sec" id="nmBanco">Archivo para el banco (CSV)</button><button class="btn sec" id="nmCsv">Detalle para el contador (CSV)</button>' : '') +
       (esJefe() && p.Estado === 'Liquidado' ? '<button class="btn ok" id="nmPagar">Marcar como pagado</button>' : '') +
       (esJefe() && p.Estado === 'Pagado' ? '<button class="btn sec" id="nmReabrir">Reabrir periodo</button>' : '') + '</div>' +
       (p.Estado === 'Borrador' && det.length ? '<div class="aviso amarillo">Hubo cambios en las novedades después de liquidar: vuelve a liquidar.</div>' : '') + '</div>' +
@@ -173,8 +174,14 @@ function nmPeriodo(id) {
       var cols = ['Cedula', 'Nombre', 'Area', 'Cargo', 'SalarioBase', 'DiasPeriodo', 'DiasTrabajados', 'Salario', 'AuxilioTransporte', 'HorasExtrasRecargos', 'Comisiones', 'Vacaciones', 'Incapacidades', 'OtrosSalariales', 'NoSalariales', 'TotalDevengado', 'IBC', 'Salud', 'Pension', 'FondoSolidaridad', 'RetencionFuente', 'OtrasDeducciones', 'TotalDeducciones', 'NetoPagar', 'SaludEmpleador', 'PensionEmpleador', 'ARL', 'CajaCompensacion', 'ICBF', 'SENA', 'Prima', 'Cesantias', 'InteresesCesantias', 'ProvisionVacaciones'];
       descargarCSV('nomina_' + id + '.csv', [cols].concat(det.map(function (x) { return cols.map(function (k) { return x[k]; }); })));
     };
-    if ($('nmDesp')) $('nmDesp').onclick = function () { imprimirDesprendibles(p, det); };
-    c.querySelectorAll('[data-d]').forEach(function (tr) { tr.onclick = function () { modal('Desprendible · ' + det[tr.getAttribute('data-d')].Nombre, desprendibleHTML(p, det[tr.getAttribute('data-d')]), 'Cerrar', function () {}); }; });
+    if ($('nmDesp')) $('nmDesp').onclick = function () { imprimirDesprendibles(p, det, d.empleados); };
+    if ($('nmPlan')) $('nmPlan').onclick = function () { imprimirPlanilla(p, det, d.empleados); };
+    if ($('nmPlanXls')) $('nmPlanXls').onclick = function () { planillaCSV(p, det, d.empleados); };
+    var orden = filasOrdenadas(det, d.empleados);
+    c.querySelectorAll('[data-d]').forEach(function (tr) { tr.onclick = function () {
+      var x = det[tr.getAttribute('data-d')], pos = orden.map(function (f) { return f.x.Cedula; }).indexOf(x.Cedula);
+      modal('Desprendible · ' + x.Nombre, CSS_NOMINA + desprendibleHTML(p, x, pos + 1, orden[pos].nombre), 'Cerrar', function () {});
+    }; });
     c.querySelectorAll('[data-delnov]').forEach(function (b) { b.onclick = function () { api('eliminarNovedad', b.getAttribute('data-delnov')).then(recargar).catch(function (e) { toast(msgErr(e), true); }); }; });
     if ($('nvTipo')) {
       var lbl = function () { var t = T[$('nvTipo').value]; $('nvLbl').textContent = t.g === 'valor' ? 'Valor ($)' : 'Cantidad (' + t.u + ')'; };
@@ -199,28 +206,123 @@ function nmPeriodo(id) {
   }).catch(function (e) { c.innerHTML = '<div class="aviso rojo">' + esc(msgErr(e)) + '</div>'; });
 }
 
-function desprendibleHTML(p, x) {
-  var dt = {}; try { dt = JSON.parse(x.Detalle || '{}'); } catch (e) {}
-  var T = CFG.tiposNovedad, fila = function (c, v) { return Number(v) ? '<tr><td>' + esc(c) + '</td><td style="text-align:right">' + pesos(v) + '</td></tr>' : ''; };
-  var horas = Object.keys(dt.horas || {}).map(function (k) { return fila(T[k] ? T[k].n : k, dt.horas[k]); }).join('');
-  return '<div class="desprendible"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><strong>' + esc(CFG.empresa) + '</strong><br><span class="suave">Comprobante de pago de nómina</span></div>' +
-    '<div style="text-align:right"><strong>' + esc(nombrePeriodo(p)) + '</strong><br><span class="suave">' + esc(String(p.FechaInicio).slice(0, 10)) + ' a ' + esc(String(p.FechaFin).slice(0, 10)) + '</span></div></div>' +
-    '<div class="datos" style="margin:10px 0"><div><b>Empleado</b>' + esc(x.Nombre) + '</div><div><b>Documento</b>' + esc(x.Cedula) + '</div><div><b>Cargo</b>' + esc(x.Cargo || '—') + '</div><div><b>Salario básico</b>' + pesos(x.SalarioBase) + '</div><div><b>Días pagados</b>' + x.DiasTrabajados + ' de ' + x.DiasPeriodo + '</div></div>' +
-    '<div class="rejilla"><div><h3>Devengados</h3><table>' + fila('Salario', x.Salario) + fila('Auxilio de transporte', x.AuxilioTransporte) + horas + fila('Comisiones', x.Comisiones) + fila('Vacaciones', x.Vacaciones) +
-    fila('Incapacidades', x.Incapacidades) + fila('Bonificación salarial', x.OtrosSalariales) + fila('Pagos no salariales', x.NoSalariales) + '<tr><th>Total devengado</th><th style="text-align:right">' + pesos(x.TotalDevengado) + '</th></tr></table></div>' +
-    '<div><h3>Deducciones</h3><table>' + fila('Salud (' + CFG.parametrosNomina.saludEmpleado + ' %)', x.Salud) + fila('Pensión (' + CFG.parametrosNomina.pensionEmpleado + ' %)', x.Pension) + fila('Fondo de solidaridad pensional', x.FondoSolidaridad) +
-    fila('Retención en la fuente', x.RetencionFuente) + Object.keys(dt.deducciones || {}).map(function (k) { return fila(T[k] ? T[k].n : k, dt.deducciones[k]); }).join('') +
-    '<tr><th>Total deducciones</th><th style="text-align:right">' + pesos(x.TotalDeducciones) + '</th></tr></table></div></div>' +
-    '<div class="aviso verde" style="font-size:1.1rem"><strong>Neto a pagar: ' + pesos(x.NetoPagar) + '</strong>' + (x.NumeroCuenta ? '<br><span class="suave">' + esc(x.Banco) + ' · ' + esc(x.TipoCuenta) + ' ' + esc(x.NumeroCuenta) + '</span>' : '') + '</div>' +
-    '<p class="suave" style="font-size:.78rem">IBC seguridad social: ' + pesos(x.IBC) + (dt.valorHora ? ' · Valor hora ordinaria: ' + pesos(dt.valorHora) : '') + '</p></div>';
+/* ─── Formato GELANOVA: planilla de liquidación y desprendible ─── */
+function miles(v) { var n = Math.round(Number(v) || 0); return n ? n.toLocaleString('es-CO') : '-'; }
+function detalleDe(x) { try { return JSON.parse(x.Detalle || '{}'); } catch (e) { return {}; } }
+var DIAS_SEM = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+function fechaLarga(t) { var f = String(t).slice(0, 10).split('-').map(Number); var d = new Date(f[0], f[1] - 1, f[2]); return DIAS_SEM[d.getDay()] + ', ' + f[2] + ' de ' + MESES[f[1] - 1].toLowerCase() + ' de ' + f[0]; }
+function textoPeriodo(p) {
+  var i = String(p.FechaInicio).slice(0, 10).split('-').map(Number), f = String(p.FechaFin).slice(0, 10).split('-').map(Number);
+  return 'Nómina del ' + i[2] + ' al ' + f[2] + ' de ' + MESES[f[1] - 1].toLowerCase() + ' de ' + f[0];
+}
+/** Orden de las deducciones como en la planilla de la empresa: salud, pensión, préstamos/facturas, deducciones propias con el fondo de solidaridad y la retención intercalados. */
+function columnasDeduccion() {
+  var T = CFG.tiposNovedad || {}, propias = Object.keys(T).filter(function (k) { return T[k].propia; }).sort(function (a, b) { return T[a].propia - T[b].propia; });
+  var col = function (k, n, f) { return { k: k, n: n, v: f }; };
+  var ded = function (k) { return function (x, dt) { return Number((dt.deducciones || {})[k]) || 0; }; };
+  var l = [col('Salud', 'Aportes EPS', function (x) { return x.Salud; }), col('Pension', 'Aportes pensión', function (x) { return x.Pension; }), col('PRESTAMO', T.PRESTAMO ? T.PRESTAMO.n : 'Préstamos, facturas y otros descuentos', ded('PRESTAMO'))];
+  var fsp = col('FSP', 'Fondo de solidaridad pensional', function (x) { return x.FondoSolidaridad; }), ret = col('RET', 'Retención en la fuente por salarios', function (x) { return x.RetencionFuente; });
+  propias.forEach(function (k, i) { l.push(col(k, T[k].n, ded(k))); if (i === 0) l.push(fsp); if (i === 1) l.push(ret); });
+  if (propias.length < 1) l.push(fsp);
+  if (propias.length < 2) l.push(ret);
+  ['LIBRANZA', 'EMBARGO', 'OTRA_DED'].forEach(function (k) { if (T[k]) { var c = col(k, T[k].n, ded(k)); c.opcional = true; l.push(c); } });
+  return l;
+}
+function filasOrdenadas(det, empleados) {
+  var emp = {}; (empleados || []).forEach(function (e) { emp[e.Cedula] = e; });
+  return det.map(function (x) {
+    var e = emp[x.Cedula]; return { x: x, dt: detalleDe(x), nombre: (e ? (e.Apellidos + ' ' + e.Nombres) : x.Nombre).trim().toUpperCase() };
+  }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
 }
 
-function imprimirDesprendibles(p, det) {
-  var cont = $('nmPrint');
-  cont.innerHTML = '<style>@media print { #nmCont > *:not(#nmPrint), h1, .fila-btns { display:none !important } .desp-pag { break-after: page; border:0 !important } } @media screen { #nmPrint .desp-pag { margin-bottom:16px } }</style>' +
-    '<div class="tarjeta no-imprimir"><h2>Desprendibles</h2><p class="suave">Se abrirá la ventana de impresión: elige "Guardar como PDF" para enviarlos por correo o WhatsApp.</p></div>' +
-    det.map(function (x) { return '<div class="tarjeta desp-pag">' + desprendibleHTML(p, x) + '<p style="margin-top:30px">______________________________<br>Firma del empleado</p></div>'; }).join('');
+function desprendibleHTML(p, x, numero, nombre) {
+  var dt = detalleDe(x), T = CFG.tiposNovedad || {};
+  var hc = dt.horas || {}, otrosDev = Number(x.OtrosSalariales) + Number(x.NoSalariales);
+  var n = 1, fila = function (c, v, fuerte) { return '<tr' + (fuerte ? ' class="fuerte"' : '') + '><td class="n">' + (n++) + '</td><td>' + esc(c) + '</td><td class="v">' + miles(v) + '</td></tr>'; };
+  var ing = fila('Total ingresos', x.TotalDevengado, true) + fila('Sueldo', x.Salario) + fila('Horas extras y recargos', x.HorasExtrasRecargos) + fila('Aux. transporte', x.AuxilioTransporte) +
+    fila('Incapacidad', x.Incapacidades) + fila('Comisiones', x.Comisiones) + (Number(x.Vacaciones) ? fila('Vacaciones', x.Vacaciones) : '') + (otrosDev ? fila('Bonificaciones y otros pagos', otrosDev) : '');
+  var ded = columnasDeduccion().filter(function (c) { return !c.opcional || Number(c.v(x, dt)); }).map(function (c) { return fila(c.n, c.v(x, dt)); }).join('') + fila('Total deducciones', x.TotalDeducciones, true);
+  var horasTxt = Object.keys(hc).map(function (k) { return (dt.horasCant && dt.horasCant[k] ? dt.horasCant[k] + ' h ' : '') + (T[k] ? T[k].n.toLowerCase() : k); }).join(' · ');
+  return '<div class="desp-gl"><div class="desp-cab"><div class="desp-logo">' + esc(CFG.empresa) + '</div><div class="desp-rec">Recibo No. <b>' + (numero || '') + '</b></div></div>' +
+    '<div class="desp-tit"><b>' + esc(textoPeriodo(p)) + '</b><br>Nombre: <b>' + esc(nombre || x.Nombre) + '</b>' +
+    '<div class="desp-meta">C.C. ' + esc(x.Cedula) + (x.Cargo ? ' · ' + esc(x.Cargo) : '') + ' · Salario básico ' + miles(x.SalarioBase) + ' · Días trabajados ' + x.DiasTrabajados + (horasTxt ? '<br>Horas: ' + esc(horasTxt) : '') + '</div></div>' +
+    '<table class="desp-t"><tr><th>N.º</th><th>Concepto</th><th class="v">Ingresos</th></tr>' + ing + '</table>' +
+    '<table class="desp-t"><tr><th>N.º</th><th>Concepto</th><th class="v">Deducciones</th></tr>' + ded + '</table>' +
+    '<table class="desp-t"><tr class="fuerte neto"><td class="n">' + (n++) + '</td><td>Total ingresos − total deducciones</td><td class="v">NETO A PAGAR<br><span>' + miles(x.NetoPagar) + '</span></td></tr></table>' +
+    '<div class="desp-firma">Recibí conforme,<div class="linea-f"></div>' + esc(nombre || x.Nombre) + ' &nbsp; C.C. No. ' + esc(x.Cedula) + '</div></div>';
+}
+
+var CSS_NOMINA = '<style>' +
+  '.desp-gl{font-family:Arial,sans-serif;color:#111;max-width:640px;margin:0 auto;font-size:11px}' +
+  '.desp-cab{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #333;padding-bottom:3px;margin-bottom:4px}' +
+  '.desp-logo{font-size:17px;font-weight:bold;letter-spacing:1px}.desp-rec{font-size:11px}.desp-tit{margin:2px 0 4px;line-height:1.3}.desp-meta{color:#555;font-size:9.5px;margin-top:1px}' +
+  '.desp-gl table.desp-t{width:100%;border-collapse:collapse;margin:0 0 4px}.desp-gl table.desp-t th,.desp-gl table.desp-t td{border:1px solid #888;padding:1px 5px;font-size:10.5px;line-height:1.25;text-transform:none;letter-spacing:0}' +
+  '.desp-gl table.desp-t th{background:#eee;color:#111}.desp-t .n{width:28px;text-align:center}.desp-t .v{width:110px;text-align:right}.desp-t .fuerte td{font-weight:bold;font-size:11.5px}.desp-t .neto span{font-size:13px}' +
+  '.desp-firma{margin-top:6px;font-size:10.5px}.linea-f{border-bottom:1px solid #111;width:60%;height:24px}' +
+  '.planilla{font-family:Arial,sans-serif;color:#111}.planilla h3{margin:0}.planilla .pl-cab{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px;font-size:11px}' +
+  '.planilla table.pl-t{border-collapse:collapse;width:100%;font-size:7.5px;table-layout:auto}' +
+  '.planilla table.pl-t th,.planilla table.pl-t td{border:1px solid #777;padding:1px 2px;text-transform:none;letter-spacing:0;font-size:7.5px;line-height:1.15}' +
+  '.planilla table.pl-t th{background:#eee;color:#111;text-align:center;font-weight:bold;white-space:normal}.planilla table.pl-t td.v{text-align:right;white-space:nowrap}' +
+  '.planilla table.pl-t td.nom{white-space:nowrap}.planilla table.pl-t tr.tot td{font-weight:bold;background:#f4f4f4}.planilla table.pl-t td.firma{min-width:90px}.planilla table.pl-t tr{height:22px}.planilla table.pl-t th.grupo{background:#ddd}' +
+  '@media print{#nmCont > *:not(#nmPrint), h1, .fila-btns, .no-imprimir{display:none !important} #nmPrint .tarjeta{border:0 !important;box-shadow:none !important;padding:0 !important;margin:0 !important} #nmPrint .tabla-scroll{overflow:visible !important}}' +
+  '</style>';
+
+function imprimirDesprendibles(p, det, empleados) {
+  var cont = $('nmPrint'), filas = filasOrdenadas(det, empleados);
+  cont.innerHTML = CSS_NOMINA + '<style>@page{size:letter portrait;margin:10mm}@media print{.desp-hoja{break-after:page}.desp-medio{height:125mm;overflow:hidden}.corte{border-top:1px dashed #999;margin:3mm 0}}</style>' +
+    '<div class="tarjeta no-imprimir"><h2>Desprendibles</h2><p class="suave">Dos desprendibles por hoja, ordenados como la planilla. En la ventana de impresión elige la impresora o "Guardar como PDF".</p></div>' +
+    filas.reduce(function (h, f, i) {
+      var html = '<div class="desp-medio">' + desprendibleHTML(p, f.x, i + 1, f.nombre) + '</div>';
+      if (i % 2 === 0) return h + '<div class="tarjeta desp-hoja">' + html + (i + 1 < filas.length ? '<div class="corte"></div>' : '</div>');
+      return h + html + '</div>';
+    }, '');
   setTimeout(function () { window.print(); }, 300);
+}
+
+/** Columnas de la planilla (iguales al formato de la empresa); las que no se usaron en el periodo se ocultan. */
+function columnasPlanilla(filas) {
+  var usado = function (f) { return filas.some(function (r) { return Number(f(r.x, r.dt)); }); };
+  var h = function (k, campo) { return function (x, dt) { return Number(((dt[campo] || {})[k])) || 0; }; };
+  var otrosRec = function (x, dt) { var t = 0; Object.keys(dt.horas || {}).forEach(function (k) { if (k !== 'HED' && k !== 'HEN') t += Number(dt.horas[k]) || 0; }); return t; };
+  var dev = [
+    { n: 'Sueldo', v: function (x) { return x.Salario; } }, { n: 'Auxilio de transporte', v: function (x) { return x.AuxilioTransporte; } },
+    { n: 'Horas', v: h('HED', 'horasCant'), horas: true }, { n: 'H.E. diurna', v: h('HED', 'horas') }, { n: 'Horas', v: h('HEN', 'horasCant'), horas: true }, { n: 'H.E. nocturna', v: h('HEN', 'horas') },
+    { n: 'Recargos y extras festivas', v: otrosRec, opcional: true }, { n: 'Incapacidad', v: function (x) { return x.Incapacidades; } },
+    { n: 'Vacaciones', v: function (x) { return x.Vacaciones; }, opcional: true }, { n: 'Comisiones', v: function (x) { return x.Comisiones; }, opcional: true },
+    { n: 'Bonificaciones y otros', v: function (x) { return Number(x.OtrosSalariales) + Number(x.NoSalariales); }, opcional: true },
+    { n: 'Total devengado', v: function (x) { return x.TotalDevengado; }, total: true }
+  ].filter(function (c) { return !c.opcional || usado(c.v); });
+  var ded = columnasDeduccion().filter(function (c) { return !c.opcional || usado(c.v); }).map(function (c) { return { n: c.n, v: c.v }; });
+  ded.push({ n: 'Total deducciones', v: function (x) { return x.TotalDeducciones; }, total: true });
+  return { dev: dev, ded: ded };
+}
+
+function imprimirPlanilla(p, det, empleados) {
+  var filas = filasOrdenadas(det, empleados), C = columnasPlanilla(filas), todas = C.dev.concat(C.ded);
+  var cel = function (c, r) { var v = c.v(r.x, r.dt); return '<td class="v">' + (c.horas ? (Number(v) || '') : miles(v)) + '</td>'; };
+  var tot = function (c) { return c.horas ? filas.reduce(function (t, r) { return t + (Number(c.v(r.x, r.dt)) || 0); }, 0) || '' : miles(filas.reduce(function (t, r) { return t + (Number(c.v(r.x, r.dt)) || 0); }, 0)); };
+  $('nmPrint').innerHTML = CSS_NOMINA + '<style>@page{size:letter landscape;margin:8mm}</style>' +
+    '<div class="tarjeta no-imprimir"><h2>Planilla de liquidación</h2><p class="suave">Se imprime en hoja horizontal, con la columna de firma de cada trabajador.</p></div>' +
+    '<div class="tarjeta planilla"><div class="pl-cab"><div><h3>' + esc(CFG.empresa) + '</h3><div>Planilla de liquidación de nómina</div>' +
+    '<div>Del: ' + esc(fechaLarga(p.FechaInicio)) + ' &nbsp; Al: ' + esc(fechaLarga(p.FechaFin)) + '</div></div><div style="font-size:14px"><b>Total: ' + miles(filas.reduce(function (t, r) { return t + Number(r.x.NetoPagar); }, 0)) + '</b></div></div>' +
+    '<div class="tabla-scroll"><table class="pl-t"><tr><th rowspan="2">No.</th><th rowspan="2">Nombre</th><th rowspan="2">No. identificación</th><th rowspan="2">Salario básico mensual</th><th rowspan="2">Días trab.</th>' +
+    '<th class="grupo" colspan="' + C.dev.length + '">DEVENGADOS</th><th class="grupo" colspan="' + C.ded.length + '">DEDUCCIONES</th><th rowspan="2">Saldo a pagar</th><th rowspan="2">Firma trabajador</th></tr><tr>' +
+    todas.map(function (c) { return '<th>' + esc(c.n) + '</th>'; }).join('') + '</tr>' +
+    filas.map(function (r, i) {
+      return '<tr><td>' + (i + 1) + '</td><td class="nom">' + esc(r.nombre) + '</td><td>' + esc(r.x.Cedula) + '</td><td class="v">' + miles(r.x.SalarioBase) + '</td><td class="v">' + r.x.DiasTrabajados + '</td>' +
+        todas.map(function (c) { return cel(c, r); }).join('') + '<td class="v"><b>' + miles(r.x.NetoPagar) + '</b></td><td class="firma"></td></tr>';
+    }).join('') +
+    '<tr class="tot"><td></td><td colspan="2">TOTALES (' + filas.length + ' empleados)</td><td class="v">' + miles(filas.reduce(function (t, r) { return t + Number(r.x.SalarioBase); }, 0)) + '</td><td></td>' +
+    todas.map(function (c) { return '<td class="v">' + tot(c) + '</td>'; }).join('') + '<td class="v">' + miles(filas.reduce(function (t, r) { return t + Number(r.x.NetoPagar); }, 0)) + '</td><td></td></tr></table></div></div>';
+  setTimeout(function () { window.print(); }, 300);
+}
+
+/** La misma planilla en Excel (CSV), con las columnas en el mismo orden. */
+function planillaCSV(p, det, empleados) {
+  var filas = filasOrdenadas(det, empleados), C = columnasPlanilla(filas), todas = C.dev.concat(C.ded);
+  var enc = ['No.', 'Nombre', 'No. identificación', 'Salario básico mensual', 'Días trabajados'].concat(todas.map(function (c) { return c.n; }), ['Saldo a pagar']);
+  var datos = filas.map(function (r, i) { return [i + 1, r.nombre, r.x.Cedula, r.x.SalarioBase, r.x.DiasTrabajados].concat(todas.map(function (c) { return Number(c.v(r.x, r.dt)) || 0; }), [r.x.NetoPagar]); });
+  descargarCSV('planilla_' + p.IdPeriodo + '.csv', [enc].concat(datos));
 }
 
 function nmEmpleados(arg) {
@@ -313,7 +415,11 @@ function nmParametros() {
   c.innerHTML = '<div class="tarjeta"><h2>Parámetros legales de nómina</h2><div class="aviso amarillo">Actualízalos cada enero (decreto de salario mínimo, auxilio de transporte y UVT) y cuando cambie la ley. Valores precargados: Colombia ' + esc(P.anio) + '.</div>' +
     '<div class="rejilla">' + num('anio', 'Año', P.anio) + num('smmlv', 'Salario mínimo mensual', P.smmlv, '2026: $1.750.905 (Decreto 1469 de 2025)') + num('auxilioTransporte', 'Auxilio de transporte', P.auxilioTransporte, '2026: $249.095 (Decreto 1470 de 2025)') +
     num('uvt', 'UVT', P.uvt, '2026: $52.374') + num('horasSemanales', 'Jornada máxima semanal (horas)', P.horasSemanales, '42 h desde el 15 de julio de 2026 (Ley 2101)') +
-    num('incapacidadGeneralPct', 'Pago incapacidad general (%)', P.incapacidadGeneralPct, 'Nunca menor al salario mínimo diario') + '</div>' +
+    num('incapacidadGeneralPct', 'Pago incapacidad general (%)', P.incapacidadGeneralPct, 'Nunca menor al salario mínimo diario') +
+    num('redondearValoresA', 'Redondear valores calculados a', P.redondearValoresA || 1, '100 = a la centena, como en la planilla de la empresa. 1 = al peso') +
+    num('redondearRetencionA', 'Redondear retención en la fuente a', P.redondearRetencionA || 1, 'Normalmente 1000') + '</div>' +
+    '<h3 style="margin-top:16px">Deducciones propias de la empresa</h3><p class="suave">Libranzas, seguros y descuentos que aparecen como columna en la planilla y en el desprendible, en este orden. Una por línea. El fondo de solidaridad va después de la primera y la retención después de la segunda, como en la planilla de la empresa.</p>' +
+    '<textarea id="pmDed" rows="4">' + esc((P.deduccionesPropias || []).join('\n')) + '</textarea>' +
     '<h3 style="margin-top:16px">Horas extra y recargos (% adicional sobre la hora ordinaria)</h3><div class="rejilla">' + Object.keys(P.recargos).map(function (k) { return '<div><label>' + recNom[k] + ' (' + k + ')</label><input data-r="' + k + '" value="' + esc(P.recargos[k]) + '"></div>'; }).join('') + '</div>' +
     '<p class="suave">Recargo dominical/festivo: 90 % desde el 1 de julio de 2026 y 100 % desde el 1 de julio de 2027 (Ley 2466 de 2025). Recargo nocturno desde las 7 p. m.</p>' +
     '<h3 style="margin-top:16px">Seguridad social y parafiscales (%)</h3><div class="rejilla">' + num('saludEmpleado', 'Salud empleado', P.saludEmpleado) + num('pensionEmpleado', 'Pensión empleado', P.pensionEmpleado) +
@@ -326,7 +432,7 @@ function nmParametros() {
   Object.keys(CFG.areasNomina).forEach(function (a) { filaArea(a, CFG.areasNomina[a]); });
   $('pmAddArea').onclick = function () { filaArea('', 'Quincenal'); };
   $('pmGuardar').onclick = function () {
-    var p = { recargos: {}, arl: {}, exoneracionArt114: $('pmExo').checked }, areas = {};
+    var p = { recargos: {}, arl: {}, exoneracionArt114: $('pmExo').checked, deduccionesPropias: $('pmDed').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) }, areas = {};
     c.querySelectorAll('[data-p]').forEach(function (i) { p[i.getAttribute('data-p')] = numeroCOCliente(i.value); });
     c.querySelectorAll('[data-r]').forEach(function (i) { p.recargos[i.getAttribute('data-r')] = i.value; });
     c.querySelectorAll('[data-a]').forEach(function (i) { p.arl[i.getAttribute('data-a')] = i.value; });

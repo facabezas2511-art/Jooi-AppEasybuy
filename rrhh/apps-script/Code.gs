@@ -60,7 +60,8 @@ const CONFIG_DEFECTO = {
     recargos: { HED: 25, HEN: 75, RN: 35, RDF: 90, HEDDF: 115, HENDF: 165, RNDF: 125 },
     saludEmpleado: 4, pensionEmpleado: 4, saludEmpleador: 8.5, pensionEmpleador: 12, caja: 4, icbf: 3, sena: 2,
     arl: { '1': 0.522, '2': 1.044, '3': 2.436, '4': 4.35, '5': 6.96 },
-    exoneracionArt114: true, incapacidadGeneralPct: 66.67, redondearRetencionA: 1000
+    exoneracionArt114: true, incapacidadGeneralPct: 66.67, redondearRetencionA: 1000, redondearValoresA: 100,
+    deduccionesPropias: ['Libranza Seguros Bolívar', 'Libranza Cofrem', 'Libranza Seguro Exequial']
   }
 };
 
@@ -355,7 +356,7 @@ function configCliente() {
   const c = config();
   return { conceptos: CONCEPTOS, etapas: etapas(), categoriasRechazo: c.categoriasRechazo, nivelesAlerta: NIVELES_ALERTA, roles: ROLES, nivelesEstudio: c.nivelesEstudio,
     fuentes: c.fuentes, modalidades: c.modalidadesEntrevista, areasExtra: c.areasCompetenciaExtra, mensajeWhatsApp: c.mensajeWhatsApp,
-    modulos: c.modulos, empresa: c.nombreEmpresa, ajustes: c, areasNomina: c.areasNomina, parametrosNomina: c.parametrosNomina, tiposNovedad: TIPOS_NOVEDAD, terminosProhibidos: TERMINOS_PROHIBIDOS, tiposLiquidacion: c.tiposLiquidacion, mediosPago: c.mediosPago, etapasFijas: ETAPAS_INICIO.concat(ETAPAS_FIN),
+    modulos: c.modulos, empresa: c.nombreEmpresa, ajustes: c, areasNomina: c.areasNomina, parametrosNomina: c.parametrosNomina, tiposNovedad: tiposNovedad(), terminosProhibidos: TERMINOS_PROHIBIDOS, tiposLiquidacion: c.tiposLiquidacion, mediosPago: c.mediosPago, etapasFijas: ETAPAS_INICIO.concat(ETAPAS_FIN),
     urlPublica: ScriptApp.getService().getUrl() + '?p=postular', maxMb: MAX_ARCHIVO_MB };
 }
 
@@ -1005,9 +1006,29 @@ const TIPOS_NOVEDAD = {
   VACACIONES: { n: 'Vacaciones disfrutadas (días del periodo)', u: 'días', g: 'dias' },
   COMISION: { n: 'Comisiones (salarial)', u: '$', g: 'valor' }, BONO_SAL: { n: 'Bonificación salarial', u: '$', g: 'valor' },
   BONO_NS: { n: 'Bonificación no salarial', u: '$', g: 'valor' }, AUX_NS: { n: 'Auxilio no salarial (alimentación, rodamiento…)', u: '$', g: 'valor' },
-  PRESTAMO: { n: 'Descuento préstamo / anticipo', u: '$', g: 'valor' }, LIBRANZA: { n: 'Libranza', u: '$', g: 'valor' },
-  EMBARGO: { n: 'Embargo judicial', u: '$', g: 'valor' }, OTRA_DED: { n: 'Otra deducción', u: '$', g: 'valor' }
+  PRESTAMO: { n: 'Préstamos, facturas y otros descuentos', u: '$', g: 'valor', d: true }, LIBRANZA: { n: 'Otra libranza', u: '$', g: 'valor', d: true },
+  EMBARGO: { n: 'Embargo judicial', u: '$', g: 'valor', d: true }, OTRA_DED: { n: 'Otra deducción', u: '$', g: 'valor', d: true }
 };
+
+/** Código estable para una deducción propia de la empresa (ej.: "Libranza Cofrem" → D_LIBRANZA_COFREM). */
+function codigoDeduccion(nombre) {
+  return 'D_' + String(nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+}
+
+/** Tipos de novedad: los fijos más las deducciones propias configuradas (libranzas, seguros, fondos…). */
+function tiposNovedad() {
+  const t = JSON.parse(JSON.stringify(TIPOS_NOVEDAD));
+  (pn().deduccionesPropias || []).forEach(function (nombre, i) {
+    if (String(nombre).trim()) t[codigoDeduccion(nombre)] = { n: String(nombre).trim(), u: '$', g: 'valor', d: true, propia: i + 1 };
+  });
+  return t;
+}
+
+/** Redondeo de los valores calculados (sueldo, auxilio, horas, aportes) al múltiplo configurado, ej. 100. */
+function redondearNomina(v) {
+  const paso = Number(pn().redondearValoresA) || 1;
+  return Math.round((Number(v) || 0) / paso) * paso;
+}
 
 function pn() { return config().parametrosNomina; }
 
@@ -1170,10 +1191,11 @@ function exigirBorrador(p) { if (p.Estado === 'Pagado') throw new Error('El peri
 function guardarNovedad(token, id, n) {
   return conSesion(token, TODOS, function (s) {
     const p = periodoPorId(id); exigirBorrador(p);
-    if (!TIPOS_NOVEDAD[n.Tipo]) throw new Error('Tipo de novedad no válido.');
+    const TIPOS = tiposNovedad();
+    if (!TIPOS[n.Tipo]) throw new Error('Tipo de novedad no válido.');
     const ced = normalizarCedula(n.Cedula);
     if (!leerTodo('Empleados').some(function (e) { return e.Cedula === ced; })) throw new Error('El documento ' + ced + ' no está en Empleados.');
-    const t = TIPOS_NOVEDAD[n.Tipo];
+    const t = TIPOS[n.Tipo];
     const cantidad = numeroCO(n.Cantidad), valor = numeroCO(n.Valor);
     if (t.g !== 'valor' && !cantidad) throw new Error('Indica la cantidad de ' + t.u + '.');
     if (t.g === 'valor' && !valor) throw new Error('Indica el valor.');
@@ -1200,13 +1222,13 @@ function importarNovedades(token, id, filas) {
   return conSesion(token, TODOS, function (s) {
     const p = periodoPorId(id); exigirBorrador(p);
     const emp = indexar(leerTodo('Empleados'), 'Cedula');
-    const nuevas = [], errores = [];
+    const nuevas = [], errores = [], TIPOS = tiposNovedad();
     (filas || []).forEach(function (f) {
       const ced = normalizarCedula(f.cedula);
       if (!emp[ced]) { errores.push({ fila: f._fila, error: 'Documento ' + (ced || '(vacío)') + ' no está en Empleados' }); return; }
-      Object.keys(TIPOS_NOVEDAD).forEach(function (tipo) {
+      Object.keys(TIPOS).forEach(function (tipo) {
         if (f[tipo] === undefined || f[tipo] === '') return;
-        const t = TIPOS_NOVEDAD[tipo], num = numeroCO(f[tipo]);
+        const t = TIPOS[tipo], num = numeroCO(f[tipo]);
         if (!num) return;
         nuevas.push({ IdNovedad: nuevoId('NOV'), IdPeriodo: id, Cedula: ced, Tipo: tipo, Cantidad: t.g === 'valor' ? '' : num, Valor: t.g === 'valor' ? num : '',
           Observacion: 'Importado', RegistradoPor: s.usuario, Fecha: new Date() });
@@ -1253,7 +1275,7 @@ function liquidarPeriodo(token, id) {
 }
 
 function calcularNominaEmpleado(e, p, novs, previo) {
-  const P = pn(), smmlv = P.smmlv, R = P.recargos;
+  const P = pn(), smmlv = P.smmlv, R = P.recargos, RD = redondearNomina, TIPOS = tiposNovedad();
   const r = rangoPeriodo(p.Grupo, p.Anio, p.Mes, p.Numero);
   const diasGrupo = r.dFin - r.dIni + 1;
   // Días del periodo dentro del contrato (ingreso o retiro a mitad de periodo).
@@ -1276,8 +1298,9 @@ function calcularNominaEmpleado(e, p, novs, previo) {
   const valorHora = salarioBase / (P.horasSemanales / 6 * 30);
   const detalleHoras = {};
   let horas = 0;
-  ['HED', 'HEN', 'HEDDF', 'HENDF'].forEach(function (t) { const h = cant(t); if (h) { const v = valorHora * h * (1 + R[t] / 100); detalleHoras[t] = redondear(v); horas += v; } });
-  ['RN', 'RDF', 'RNDF'].forEach(function (t) { const h = cant(t); if (h) { const v = valorHora * h * R[t] / 100; detalleHoras[t] = redondear(v); horas += v; } });
+  const horasCant = {};
+  ['HED', 'HEN', 'HEDDF', 'HENDF'].forEach(function (t) { const h = cant(t); if (h) { const v = RD(valorHora * h * (1 + R[t] / 100)); detalleHoras[t] = v; horasCant[t] = h; horas += v; } });
+  ['RN', 'RDF', 'RNDF'].forEach(function (t) { const h = cant(t); if (h) { const v = RD(valorHora * h * R[t] / 100); detalleHoras[t] = v; horasCant[t] = h; horas += v; } });
   const comisiones = val('COMISION'), bonoSal = val('BONO_SAL');
   const noSalariales = val('BONO_NS') + val('AUX_NS');
   const aplicaAux = !integral && e.AuxilioTransporte !== 'No' && salarioBase <= 2 * smmlv;
@@ -1310,7 +1333,9 @@ function calcularNominaEmpleado(e, p, novs, previo) {
     retencion = Math.max(0, rr.valor - (previo ? Number(previo.RetencionFuente) || 0 : 0));
     detalleRet = rr.detalle;
   }
-  const otrasDed = val('PRESTAMO') + val('LIBRANZA') + val('EMBARGO') + val('OTRA_DED');
+  const dedDetalle = {};
+  Object.keys(TIPOS).forEach(function (t) { if (TIPOS[t].d) { const v = val(t); if (v) dedDetalle[t] = v; } });
+  const otrasDed = Object.keys(dedDetalle).reduce(function (a, t) { return a + dedDetalle[t]; }, 0);
   const totalDed = salud + pension + fsp + retencion + otrasDed;
 
   // Aportes del empleador
@@ -1328,8 +1353,8 @@ function calcularNominaEmpleado(e, p, novs, previo) {
     Prima: integral ? 0 : basePrest * 8.33 / 100, Cesantias: integral ? 0 : basePrest * 8.33 / 100,
     InteresesCesantias: integral ? 0 : basePrest * 8.33 / 100 * 0.12, ProvisionVacaciones: (salarioBase / 30 * diasContrato) * 4.17 / 100
   };
-  const detalle = { valorHora: Math.round(valorHora), horas: detalleHoras, novedadesDias: { incEG: incEG, incAT: incAT, licRem: licRem, licNR: licNR, aus: aus, vac: vac },
-    noSalariales: { BONO_NS: val('BONO_NS'), AUX_NS: val('AUX_NS') }, deducciones: { PRESTAMO: val('PRESTAMO'), LIBRANZA: val('LIBRANZA'), EMBARGO: val('EMBARGO'), OTRA_DED: val('OTRA_DED') },
+  const detalle = { valorHora: Math.round(valorHora), horas: detalleHoras, horasCant: horasCant, novedadesDias: { incEG: incEG, incAT: incAT, licRem: licRem, licNR: licNR, aus: aus, vac: vac },
+    noSalariales: { BONO_NS: val('BONO_NS'), AUX_NS: val('AUX_NS') }, deducciones: dedDetalle,
     fspPct: fspPct, exonerado: exonerado, exceso40: Math.round(exceso40), retencion: detalleRet, diasContrato: diasContrato };
   const fila = {
     IdPeriodo: p.IdPeriodo, Cedula: e.Cedula, Nombre: e.Nombres + ' ' + e.Apellidos, Area: e.Area, Cargo: e.Cargo, SalarioBase: salarioBase,
@@ -1340,8 +1365,9 @@ function calcularNominaEmpleado(e, p, novs, previo) {
   };
   Object.keys(aportes).forEach(function (k) { fila[k] = aportes[k]; });
   Object.keys(prov).forEach(function (k) { fila[k] = prov[k]; });
-  ['Salario', 'AuxilioTransporte', 'HorasExtrasRecargos', 'Comisiones', 'Vacaciones', 'Incapacidades', 'OtrosSalariales', 'NoSalariales', 'Salud', 'Pension',
-    'FondoSolidaridad', 'OtrasDeducciones', 'SaludEmpleador', 'PensionEmpleador', 'ARL', 'CajaCompensacion', 'ICBF', 'SENA', 'Prima', 'Cesantias',
+  // Valores calculados: redondeo de la empresa (por defecto a la centena). Lo digitado (comisiones, descuentos) queda exacto.
+  ['Salario', 'AuxilioTransporte', 'Vacaciones', 'Incapacidades', 'Salud', 'Pension', 'FondoSolidaridad'].forEach(function (k) { fila[k] = RD(fila[k]); });
+  ['HorasExtrasRecargos', 'Comisiones', 'OtrosSalariales', 'NoSalariales', 'OtrasDeducciones', 'SaludEmpleador', 'PensionEmpleador', 'ARL', 'CajaCompensacion', 'ICBF', 'SENA', 'Prima', 'Cesantias',
     'InteresesCesantias', 'ProvisionVacaciones'].forEach(function (k) { fila[k] = redondear(fila[k]); });
   fila.TotalDevengado = fila.Salario + fila.AuxilioTransporte + fila.HorasExtrasRecargos + fila.Comisiones + fila.Vacaciones + fila.Incapacidades + fila.OtrosSalariales + fila.NoSalariales;
   fila.TotalDeducciones = fila.Salud + fila.Pension + fila.FondoSolidaridad + fila.RetencionFuente + fila.OtrasDeducciones;
@@ -1479,10 +1505,17 @@ function guardarParametrosNomina(token, params, areas) {
     const num = function (v, def) { const n = Number(v); return isNaN(n) || v === '' ? def : n; };
     const nuevo = JSON.parse(JSON.stringify(base));
     ['anio', 'smmlv', 'auxilioTransporte', 'uvt', 'horasSemanales', 'saludEmpleado', 'pensionEmpleado', 'saludEmpleador', 'pensionEmpleador', 'caja', 'icbf', 'sena',
-      'incapacidadGeneralPct', 'redondearRetencionA'].forEach(function (k) { nuevo[k] = num(params[k], base[k]); });
+      'incapacidadGeneralPct', 'redondearRetencionA', 'redondearValoresA'].forEach(function (k) { nuevo[k] = num(params[k], base[k]); });
     Object.keys(base.recargos).forEach(function (k) { nuevo.recargos[k] = num((params.recargos || {})[k], base.recargos[k]); });
     Object.keys(base.arl).forEach(function (k) { nuevo.arl[k] = num((params.arl || {})[k], base.arl[k]); });
     nuevo.exoneracionArt114 = !!params.exoneracionArt114;
+    if (Array.isArray(params.deduccionesPropias)) {
+      nuevo.deduccionesPropias = params.deduccionesPropias.map(function (x) { return String(x || '').trim(); }).filter(String);
+      const usadas = {}; leerTodo('Novedades').forEach(function (n) { usadas[n.Tipo] = 1; });
+      (base.deduccionesPropias || []).forEach(function (x) {
+        if (nuevo.deduccionesPropias.indexOf(x) < 0 && usadas[codigoDeduccion(x)]) throw new Error('No se puede quitar "' + x + '": ya tiene novedades registradas. Puedes dejarla sin usar.');
+      });
+    }
     if (nuevo.smmlv < 1000000 || nuevo.horasSemanales < 30) throw new Error('Revisa los valores: salario mínimo u horas semanales fuera de rango.');
     const areasLimpias = {};
     Object.keys(areas || {}).forEach(function (a) { const n = String(a).trim(); if (n) areasLimpias[n] = areas[a] === 'Mensual' ? 'Mensual' : 'Quincenal'; });
