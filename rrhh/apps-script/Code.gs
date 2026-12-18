@@ -198,7 +198,67 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('RRHH')
     .addItem('Instalar / reparar estructura', 'setup')
     .addItem('Restablecer clave de un usuario', 'menuRestablecerClave')
+    .addSeparator()
+    .addItem('Dejar la plataforma en limpio (borrar todos los datos)', 'menuDejarEnLimpio')
     .addToUi();
+}
+
+/**
+ * Borra todos los datos (candidatos, pruebas, entrevistas, nómina, liquidaciones, bitácora),
+ * manda a la papelera de Drive las hojas de vida y soportes, y elimina las entrevistas del calendario.
+ * Conserva usuarios, claves y configuración. Solo se ejecuta desde el menú del Sheet (dueño del archivo).
+ */
+function menuDejarEnLimpio() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('Dejar la plataforma en limpio',
+    'Se borrarán TODOS los candidatos, postulaciones, pruebas, entrevistas, alertas, empleados, nómina, ' +
+    'liquidaciones y la bitácora. Las hojas de vida y soportes irán a la papelera de Drive y las entrevistas ' +
+    'se quitarán del calendario.\n\nSe conservan los usuarios, sus claves y la configuración.\n\n' +
+    'Esto NO se puede deshacer. Para confirmar escribe BORRAR:', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  if (r.getResponseText().trim().toUpperCase() !== 'BORRAR') { ui.alert('No se borró nada (no escribiste BORRAR).'); return; }
+  const v = ui.alert('Vacantes', '¿Borrar también las vacantes creadas?', ui.ButtonSet.YES_NO);
+  const res = dejarEnLimpio(v === ui.Button.YES);
+  ui.alert('Listo. La plataforma quedó en limpio.\n\n' + res.resumen);
+}
+
+function dejarEnLimpio(incluirVacantes) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    // 1. Entrevistas del calendario (antes de borrar la hoja que guarda sus IDs)
+    let eventos = 0;
+    try {
+      const cal = calendario();
+      leerTodo('Entrevistas').forEach(function (e) {
+        if (!e.EventoId) return;
+        try { const ev = cal.getEventById(e.EventoId); if (ev) { ev.deleteEvent(); eventos++; } } catch (er) { /* ya no existe */ }
+      });
+    } catch (er) { /* sin calendario configurado */ }
+
+    // 2. Archivos en Drive (hojas de vida y soportes) a la papelera
+    let archivos = 0;
+    const raizId = PropertiesService.getScriptProperties().getProperty('CARPETA_RAIZ');
+    if (raizId) {
+      const raiz = DriveApp.getFolderById(raizId);
+      const fs = raiz.getFiles(); while (fs.hasNext()) { fs.next().setTrashed(true); archivos++; }
+      const ds = raiz.getFolders(); while (ds.hasNext()) { ds.next().setTrashed(true); archivos++; }
+    }
+
+    // 3. Filas de datos (se conserva la fila de títulos)
+    const conservar = ['Usuarios', 'Configuracion'].concat(incluirVacantes ? [] : ['Vacantes']);
+    const hojas = [];
+    Object.keys(HOJAS).forEach(function (nombre) {
+      if (conservar.indexOf(nombre) >= 0) return;
+      const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nombre);
+      if (!sh) return;
+      const n = sh.getLastRow();
+      if (n >= 2) { sh.getRange(2, 1, n - 1, Math.max(sh.getLastColumn(), HOJAS[nombre].length)).clearContent(); hojas.push(nombre); }
+    });
+    bitacora('sistema', 'Plataforma dejada en limpio', '', 'Hojas: ' + hojas.join(', ') + ' · archivos: ' + archivos + ' · eventos: ' + eventos);
+    return { hojas: hojas, archivos: archivos, eventos: eventos,
+      resumen: 'Hojas vaciadas: ' + (hojas.join(', ') || 'ninguna') + '\nArchivos y carpetas a la papelera: ' + archivos + '\nEntrevistas quitadas del calendario: ' + eventos };
+  } finally { lock.releaseLock(); }
 }
 
 function menuRestablecerClave() {

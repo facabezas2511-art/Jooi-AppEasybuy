@@ -93,6 +93,10 @@ La URL no cambia. Si se agregaron hojas nuevas, ejecuta otra vez `setup` (no bor
 
 Recomendación: no edites a mano las columnas de identificadores (`Id...`, `Cedula`) ni borres filas; usa la app.
 
+### Dejar la plataforma en limpio (después de una prueba)
+En el Google Sheet: **menú RRHH → Dejar la plataforma en limpio (borrar todos los datos)**, escribe `BORRAR` y confirma.
+Se vacían candidatos, postulaciones, pruebas, entrevistas, alertas, empleados, nómina, liquidaciones y bitácora; las hojas de vida y soportes van a la papelera de Drive y las entrevistas se quitan del calendario. Se conservan los usuarios, sus claves y la configuración; las vacantes, si lo eliges. **No se puede deshacer.**
+
 ## Aspectos legales que la plataforma ya contempla
 - **Ley 1581 de 2012 (Habeas Data):** autorización previa, expresa e informada en el formulario, con fecha y versión guardadas; finalidad limitada a selección; bitácora de consultas.
 - **No discriminación:** los motivos de rechazo y alertas se limitan a categorías objetivas, y la app bloquea textos con criterios sensibles.
