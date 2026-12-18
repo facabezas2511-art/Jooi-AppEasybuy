@@ -1,0 +1,30 @@
+@page { size: Letter; margin: 22mm 20mm 20mm 20mm; }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #1f2933; margin: 0; }
+.portada { border-bottom: 4px solid #0f4c5c; padding-bottom: 14px; margin-bottom: 18px; }
+.empresa { font-size: 10pt; letter-spacing: 2px; color: #0f4c5c; font-weight: bold; text-transform: uppercase; }
+h1 { font-size: 21pt; margin: 6px 0 4px; color: #0b2e36; line-height: 1.2; }
+.sub { color: #52606d; font-size: 11pt; margin: 0; }
+.meta { color: #7b8794; font-size: 9pt; margin-top: 8px; }
+h2 { font-size: 13.5pt; color: #0f4c5c; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #d9e2ec; page-break-after: avoid; }
+h3 { font-size: 11pt; color: #0b2e36; margin: 14px 0 4px; page-break-after: avoid; }
+p { margin: 0 0 8px; }
+ul, ol { margin: 0 0 8px; padding-left: 20px; }
+li { margin-bottom: 3px; }
+.caja { background: #f0f7f8; border-left: 4px solid #0f4c5c; padding: 10px 14px; margin: 10px 0 12px; border-radius: 3px; page-break-inside: avoid; }
+.aviso { background: #fff8e6; border-left: 4px solid #d69e2e; padding: 10px 14px; margin: 10px 0 12px; border-radius: 3px; page-break-inside: avoid; }
+.tarjeta { border: 1px solid #d9e2ec; border-radius: 6px; padding: 10px 14px 8px; margin: 0 0 10px; page-break-inside: avoid; }
+.tarjeta h3 { margin-top: 0; }
+.num { display: inline-block; background: #0f4c5c; color: #fff; border-radius: 50%; width: 20px; height: 20px; text-align: center; line-height: 20px; font-size: 9pt; margin-right: 6px; }
+.decision { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd2d9; font-size: 9.5pt; color: #3e4c59; }
+.cb { display: inline-block; width: 11px; height: 11px; border: 1.3px solid #3e4c59; border-radius: 2px; margin: 0 4px -1px 12px; }
+.cb:first-child { margin-left: 0; }
+.linea { border-bottom: 1px solid #9aa5b1; height: 22px; margin-bottom: 4px; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.8pt; page-break-inside: avoid; }
+th, td { border: 1px solid #d9e2ec; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f4f8; color: #0b2e36; }
+.ph { background: #fff1b8; padding: 0 3px; border-radius: 2px; font-weight: bold; }
+.salto { page-break-before: always; }
+.pequeno { font-size: 9pt; color: #52606d; }
+.firma { margin-top: 28px; display: flex; gap: 40px; }
+.firma div { flex: 1; border-top: 1px solid #52606d; padding-top: 4px; font-size: 9pt; color: #52606d; }

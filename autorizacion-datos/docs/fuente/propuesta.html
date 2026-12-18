@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Propuesta: registro de clientes y autorización de datos</title>
+<link rel="stylesheet" href="estilo.css"></head><body>
+
+<div class="portada">
+  <div class="empresa">GELANOVA SAS</div>
+  <h1>Registro de clientes y autorización de tratamiento de datos</h1>
+  <p class="sub">Propuesta de aplicación para revisión</p>
+  <p class="meta">Diciembre de 2026 · Documento para decidir qué se incluye</p>
+</div>
+
+<h2>Qué es y para qué sirve</h2>
+<p>Un <strong>link</strong> que cada vendedor le comparte a sus clientes (por WhatsApp, correo o con un código QR). El cliente lo abre en su celular, ve un mensaje de bienvenida de GELANOVA SAS, escribe sus datos y <strong>autoriza a GELANOVA SAS el tratamiento de sus datos personales</strong>. La información llega sola a un Google Sheet de la empresa, sin que nadie tenga que digitarla.</p>
+
+<div class="caja"><strong>Por qué es importante:</strong> la Ley 1581 de 2012 y el Decreto 1377 de 2013 exigen que la empresa pida una autorización <em>previa, expresa e informada</em> para usar los datos de sus clientes, y que <strong>conserve la prueba</strong> de esa autorización. Las sanciones de la Superintendencia de Industria y Comercio pueden llegar hasta 2.000 salarios mínimos. Esta aplicación resuelve las dos cosas de una vez.</div>
+
+<h2>Cómo funcionaría</h2>
+<ol>
+  <li>El vendedor abre su link personal y se lo envía al cliente por WhatsApp (con un mensaje ya escrito) o le muestra el código QR.</li>
+  <li>El cliente ve la página de bienvenida, llena el formulario en un minuto y marca sus autorizaciones.</li>
+  <li>El cliente recibe en su correo un <strong>comprobante</strong> con número de radicado.</li>
+  <li>La jefe ve en un panel cuántos clientes se registraron, quién los registró y qué autorizó cada uno.</li>
+</ol>
+
+<h2>Lo básico (lo que se pidió)</h2>
+<ul>
+  <li><strong>Mensaje de bienvenida</strong> con el logo y los colores de GELANOVA SAS. Ejemplo: <em>«Bienvenido a GELANOVA SAS. Queremos atenderte mejor. Regístrate en un minuto.»</em></li>
+  <li><strong>Formulario corto:</strong> nombre completo, cédula de ciudadanía, correo, teléfono y dirección.</li>
+  <li><strong>Autorización clara a nombre de GELANOVA SAS</strong>, con su casilla de «Acepto» y un enlace a la Política de Tratamiento de Datos de la empresa (se adjunta un borrador en documento aparte).</li>
+  <li>Funciona en celular y computador. Sin costo: usa la cuenta de Google de la empresa.</li>
+</ul>
+
+<h2>Sugerencias para que no sea tan básica</h2>
+<p class="pequeno">Marque en cada una si se incluye. Todas se pueden prender o apagar después.</p>
+
+<div class="tarjeta"><h3><span class="num">1</span>Un link y un código QR para cada vendedor</h3>
+<p>Cada vendedor tiene su propio link y su QR. Así se sabe qué vendedor registró a cada cliente, sin que el cliente lo escriba. Incluye un botón para enviar el link por WhatsApp con un mensaje ya redactado.</p>
+<div class="decision">¿Se incluye? <span class="cb"></span>Sí <span class="cb"></span>No</div></div>
+
+<div class="tarjeta"><h3><span class="num">2</span>Prueba de la autorización y comprobante para el cliente</h3>
+<p>Por cada cliente se guarda la fecha y hora exactas, el texto exacto que aceptó (con su versión) y el dispositivo desde el que lo hizo. El cliente recibe un correo con su comprobante y un número de radicado. Si alguien dice «yo nunca autoricé», la empresa puede demostrarlo.</p>
+<div class="decision">¿Se incluye? <span class="cb"></span>Sí <span class="cb"></span>No <span class="pequeno">&nbsp;(recomendado: es lo que exige la ley)</span></div></div>
+
+<div class="tarjeta"><h3><span class="num">3</span>Autorizaciones por separado</h3>
+<p>En lugar de un solo «Acepto todo»:</p>
+<ul>
+  <li>☑ Tratamiento de datos para atención, facturación y entregas (obligatoria).</li>
+  <li>☐ Recibir promociones y novedades (opcional).</li>
+  <li>☐ Canales preferidos: WhatsApp, correo, llamada o mensaje de texto.</li>
+</ul>
+<p>Así la empresa sabe a quién le puede enviar publicidad y por qué medio, y evita sanciones por mensajes no autorizados.</p>
+<div class="decision">¿Se incluye? <span class="cb"></span>Sí <span class="cb"></span>No</div></div>
+
+<div class="tarjeta"><h3><span class="num">4</span>Confirmación del correo con un código</h3>
+<p>Al cliente le llega un código de 6 números que escribe para confirmar. La prueba es más fuerte y se sabe que el correo es real. Agrega un paso más para el cliente (unos 30 segundos).</p>
+<div class="decision">¿Se incluye? <span class="cb"></span>Sí <span class="cb"></span>No</div></div>
+
+<div class="tarjeta"><h3><span class="num">5</span>Panel para la jefe y los vendedores</h3>
+<ul>
+  <li>Total de clientes registrados, por vendedor y por mes.</li>
+  <li>Buscar un cliente por cédula y ver qué autorizó y cuándo.</li>
+  <li>Descargar la lista a Excel.</li>
+  <li>Lista de quienes <strong>sí aceptaron promociones</strong>, lista para campañas.</li>
+  <li>Si una cédula ya estaba registrada, se actualizan sus datos sin duplicarlo.</li>
+</ul>
+<div class="decision">¿Se incluye? <span class="cb"></span>Sí <span class="cb"></span>No</div></div>
+
+<div class="tarjeta"><h3><span class="num">6</span>Derechos del cliente: actualizar, borrar o retirar la autorización</h3>
+<p>Un link donde el cliente puede pedir que actualicen sus datos, que los borren o retirar su autorización, como lo exige la ley. La app registra la solicitud y avisa el plazo legal para responder: <strong>10 días hábiles</strong> para consultas y <strong>15 días hábiles</strong> para reclamos.</p>
+<div class="decision">¿Se incluye? <span class="cb"></span>Sí <span class="cb"></span>No <span class="pequeno">&nbsp;(recomendado)</span></div></div>
+
+<div class="tarjeta"><h3><span class="num">7</span>Datos opcionales útiles</h3>
+<p>Marque los que quiera pedir:
+<span class="cb"></span>Ciudad
+<span class="cb"></span>Fecha de cumpleaños (para un saludo o descuento)
+<span class="cb"></span>Persona natural o empresa (NIT y razón social)
+<span class="cb"></span>Cómo nos conoció</p>
+<div class="decision">Otros: <span class="linea" style="display:inline-block;width:70%;height:14px"></span></div></div>
+
+<div class="tarjeta"><h3><span class="num">8</span>Protecciones</h3>
+<p>Bloquea el registro de menores de edad, revisa que el correo y el teléfono tengan formato real y filtra registros falsos automáticos.</p>
+<div class="decision">¿Se incluye? <span class="cb"></span>Sí <span class="cb"></span>No</div></div>
+
+<h2>Qué necesitamos de la empresa</h2>
+<ul>
+  <li>Revisar y aprobar el borrador de la <strong>Política de Tratamiento de Datos</strong> (documento aparte), idealmente con un abogado.</li>
+  <li>Responder las preguntas del documento aparte: vendedores, quién maneja el panel y tipo de clientes.</li>
+  <li>El <strong>logo</strong> en imagen y los <strong>colores</strong> de la empresa.</li>
+  <li>Una cuenta de Google de la empresa para instalar la aplicación.</li>
+</ul>
+
+<div class="firma"><div>Aprobado por</div><div>Fecha</div></div>
+</body></html>
