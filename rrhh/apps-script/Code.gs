@@ -1436,6 +1436,12 @@ function liquidacionDefinitiva(cedula, d) {
   const diasVar = ult.reduce(function (t, x) { return t + (Number(x.DiasPeriodo) || 0); }, 0);
   const variable = ult.reduce(function (t, x) { return t + (Number(x.Comisiones) || 0) + (Number(x.HorasExtrasRecargos) || 0) + (Number(x.OtrosSalariales) || 0); }, 0);
   const promedioVariable = d.promedioVariable !== undefined && d.promedioVariable !== '' ? numeroCO(d.promedioVariable) : (diasVar ? variable / diasVar * 30 : 0);
+  // Vacaciones (art. 192 CST): se excluyen las horas extra y el trabajo en dominicales y festivos; sí cuentan comisiones y recargo nocturno ordinario.
+  const variableVac = ult.reduce(function (t, x) {
+    let dt = {}; try { dt = JSON.parse(x.Detalle || '{}'); } catch (er) { /* sin detalle */ }
+    return t + (Number(x.Comisiones) || 0) + (Number(x.OtrosSalariales) || 0) + (Number((dt.horas || {}).RN) || 0);
+  }, 0);
+  const promedioVac = d.promedioVariable !== undefined && d.promedioVariable !== '' ? numeroCO(d.promedioVariable) : (diasVar ? variableVac / diasVar * 30 : 0);
   const aux = !integral && e.AuxilioTransporte !== 'No' && salario <= 2 * P.smmlv ? P.auxilioTransporte : 0;
   const basePrest = salario + promedioVariable + aux;
 
@@ -1455,7 +1461,7 @@ function liquidacionDefinitiva(cedula, d) {
   const diasVacCausados = diasTotal * 15 / 360;
   const tomados = d.diasVacacionesTomados !== undefined && d.diasVacacionesTomados !== '' ? Number(d.diasVacacionesTomados) : Number(e.DiasVacacionesTomados) || 0;
   const diasVacPend = Math.max(0, diasVacCausados - tomados);
-  conceptos.push({ c: 'Vacaciones pendientes', base: salario + (integral ? 0 : promedioVariable), dias: Math.round(diasVacPend * 100) / 100, valor: (salario + (integral ? 0 : promedioVariable)) / 30 * diasVacPend });
+  conceptos.push({ c: 'Vacaciones pendientes', base: salario + (integral ? 0 : promedioVac), dias: Math.round(diasVacPend * 100) / 100, valor: (salario + (integral ? 0 : promedioVac)) / 30 * diasVacPend });
   if (numeroCO(d.salarioPendiente)) conceptos.push({ c: 'Salario pendiente del último periodo', base: '', dias: '', valor: numeroCO(d.salarioPendiente) });
 
   // Indemnización por despido sin justa causa (art. 64 CST)
